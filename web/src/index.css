@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+body {
+  background:
+    radial-gradient(1200px 500px at 10% -10%, rgba(51, 140, 237, 0.10), transparent 60%),
+    radial-gradient(900px 450px at 100% 0%, rgba(235, 98, 99, 0.08), transparent 60%),
+    #0a0d13;
+  background-attachment: fixed;
+}
+/* faint map grid */
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image: linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+#root { position: relative; z-index: 1; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+.scroll-thin::-webkit-scrollbar { height: 8px; width: 8px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: #283142; border-radius: 4px; }
+.recharts-cartesian-axis-tick text { fill: #8792a6; font-size: 11px; }
+.recharts-cartesian-grid line { stroke: #1c2331; }
+:focus-visible { outline: 2px solid #d9a441; outline-offset: 2px; }
