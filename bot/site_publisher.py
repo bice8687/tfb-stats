@@ -43,6 +43,9 @@ GITHUB_DATA_PATH = os.getenv("GITHUB_DATA_PATH", "docs/data/season.json").strip(
 REPORT_CHANNEL_ID = int(os.getenv("SITE_REPORT_CHANNEL_ID", "0") or 0)
 CHECK_MINUTES = max(5, int(os.getenv("SITE_CHECK_MINUTES", "15")))
 LAST_GOOD = Path(os.getenv("SITE_LAST_GOOD_FILE", "site_data/season.json"))
+# Fingerprint of the last file that actually reached GitHub. Kept apart from
+# LAST_GOOD, which is also written when publishing is off.
+PUBLISHED_MARK = LAST_GOOD.with_name("published.sha256")
 
 # Tabs by sheet id first (survives renames), then by name.
 TABS = {
@@ -70,12 +73,13 @@ class SitePublisher:
         self.last_raw_digest: str | None = None
         self.last_content_digest: str | None = None
         self.last_result: str = "Not run yet."
-        if LAST_GOOD.exists():
-            try:
-                old = json.loads(LAST_GOOD.read_text(encoding="utf-8"))
-                self.last_content_digest = _digest({k: v for k, v in old.items() if k != "generated_at"})
-            except Exception:  # noqa: BLE001
-                pass
+        # asyncio only keeps weak references to tasks: hold them here so a
+        # waiting background task can't be garbage-collected and vanish.
+        self._tasks: set[asyncio.Task] = set()
+        try:
+            self.last_content_digest = PUBLISHED_MARK.read_text(encoding="utf-8").strip() or None
+        except OSError:
+            self.last_content_digest = None
 
     @property
     def configured(self) -> bool:
@@ -84,6 +88,10 @@ class SitePublisher:
     # ------------------------------------------------------------------ reading
     def _read_tabs(self) -> dict[str, list[list[str]]]:
         sh = self.sheets.sh
+        try:
+            self.sheets.gc.set_timeout(30)  # a stuck Google request fails instead of hanging forever
+        except Exception:  # noqa: BLE001
+            pass
         out = {}
         for key, (gid, title) in TABS.items():
             try:
@@ -91,26 +99,35 @@ class SitePublisher:
             except Exception:  # noqa: BLE001
                 ws = sh.worksheet(title)
             out[key] = ws.get_all_values()
+            log.info("Read %s: %d rows", key, len(out[key]))
         return out
 
     # ------------------------------------------------------------------ main entry
     async def run(self, reason: str, *, force: bool = False) -> str:
         """Build, validate and (if changed) publish. Returns a one-paragraph status."""
         async with self.lock:
+            log.info("Website update started (%s)", reason)
             try:
-                tabs = await asyncio.to_thread(self._read_tabs)
+                tabs = await asyncio.wait_for(asyncio.to_thread(self._read_tabs), timeout=150)
+            except asyncio.TimeoutError:
+                return await self._fail(reason, ["Reading the sheet took longer than 2.5 minutes."])
             except Exception as e:  # noqa: BLE001
                 return await self._fail(reason, [f"Couldn't read the sheet: {e}"])
 
-            raw_digest = _digest(tabs)
+            raw_digest = await asyncio.to_thread(_digest, tabs)
             if not force and raw_digest == self.last_raw_digest:
                 self.last_result = f"{reason}: sheet unchanged, nothing to publish."
+                log.info(self.last_result)
                 return self.last_result
 
-            payload, rep = tfb_export.build_season(
-                tabs["game_log"], tabs["mmr"], tabs["history"],
+            # Building is pure CPU and slow on a small server: do it off the
+            # event loop so the bot keeps answering Discord meanwhile.
+            payload, rep = await asyncio.to_thread(
+                tfb_export.build_season, tabs["game_log"], tabs["mmr"], tabs["history"],
                 generated_at=_now_iso(), sheet_url=self.sheet_url)
             del tabs
+            log.info("Built season.json: %d games, %d players, %d error(s), %d note(s)",
+                     payload["summary"]["total_games"], payload["summary"]["players"], len(rep.errors), len(rep.warnings))
             if not rep.ok:
                 self.last_raw_digest = raw_digest  # don't re-report the same broken sheet every 15 min
                 return await self._fail(reason, rep.errors, rep.warnings)
@@ -118,22 +135,30 @@ class SitePublisher:
             content_digest = _digest({k: v for k, v in payload.items() if k != "generated_at"})
             self.last_raw_digest = raw_digest
             if not force and content_digest == self.last_content_digest:
-                self.last_result = f"{reason}: no stats changed, nothing to publish."
+                self.last_result = f"{reason}: no stats changed since the last publish, nothing to do."
+                log.info(self.last_result)
                 return self.last_result
 
             text = tfb_export.to_json(payload)
             if not self.configured:
                 self._save_last_good(text)
-                self.last_content_digest = content_digest
+                self.last_raw_digest = None  # try again once publishing is switched on
                 self.last_result = (f"{reason}: built and validated ({payload['summary']['total_games']} games), "
                                     "but GITHUB_TOKEN / GITHUB_REPO aren't set, so it was only saved on the bot.")
+                log.info(self.last_result)
                 return self.last_result
+            log.info("Built and checked season.json (%d bytes); uploading to GitHub", len(text))
             try:
                 await self._push(text, f"Update stats: {reason} ({payload['summary']['total_games']} games)")
             except Exception as e:  # noqa: BLE001
+                self.last_raw_digest = None  # retry on the next check
                 return await self._fail(reason, [f"GitHub upload failed: {e}"])
             self._save_last_good(text)
             self.last_content_digest = content_digest
+            try:
+                PUBLISHED_MARK.write_text(content_digest, encoding="utf-8")
+            except OSError:
+                log.exception("Couldn't save the published fingerprint")
             warn = f" {len(rep.warnings)} data note(s)." if rep.warnings else ""
             self.last_result = (f"{reason}: published {payload['summary']['total_games']} games and "
                                 f"{payload['summary']['players']} players.{warn} The site picks it up within about 2 minutes.")
@@ -196,8 +221,20 @@ class SitePublisher:
             log.exception("Couldn't post the website error to Discord")
 
     # ------------------------------------------------------------------ schedules
+    def _keep(self, coro) -> asyncio.Task:
+        task = asyncio.create_task(coro)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return task
+
+    def start(self) -> None:
+        """Start the 15-minute check. Call once, from setup_hook."""
+        self._keep(self.loop())
+
     async def loop(self) -> None:
         await self.bot.wait_until_ready()
+        log.info("Website updater running (publishing %s, checks every %d min).",
+                 "on" if self.configured else "off", CHECK_MINUTES)
         await asyncio.sleep(20)
         while not self.bot.is_closed():
             try:
@@ -213,4 +250,4 @@ class SitePublisher:
                 await self.run(f"game {game_id} logged")
             except Exception:  # noqa: BLE001
                 log.exception("Website update after /log_game crashed")
-        asyncio.create_task(later())
+        self._keep(later())
