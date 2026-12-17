@@ -1,0 +1,9 @@
+# dependencies and local build output
+node_modules/
+web/dist/
+# local env files
+.env
+.env.*
+# logs
+*.log
+npm-debug.log*
