@@ -18,6 +18,8 @@ from `main` / `docs/` at https://bice8687.github.io/tfb-stats/. Owner: bice8687.
   It also fetches `data/upcoming.json` each time; `components/NextGame.jsx` shows it on the Dashboard
   while `active` is true. Names there that aren't on the MMR tab show as "New".
 - `web/src/lib/stats.js` does ALL derived stats (records, splits, streaks, nations, boards). It is pure and tested.
+- `web/src/lib/stakes.js` works out the Next game card's "Records at stake" (records and milestones one
+  more game could change for the roster), from `derive()` output plus upcoming.json. Pure and tested.
 - Routing: BrowserRouter with a basename taken from the built script's URL. GitHub Pages deep links go
   through `public/404.html` to `?/path`, and `main.jsx` restores the real path at startup. Keep that
   restore in `main.jsx`: placed in `index.html` it breaks relative asset URLs on 2-segment paths.

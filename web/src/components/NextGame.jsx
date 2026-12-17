@@ -1,8 +1,10 @@
-import { CalendarClock, Clock, Users } from "lucide-react";
+import { useMemo, useState } from "react";
+import { CalendarClock, Clock, Crown, Flag, Medal, Trophy, Users } from "lucide-react";
 import { ago, useData, useNow } from "../lib/data.jsx";
 import { formatTimeTag, relativeTime, splitTimeTags } from "../lib/discordTime.js";
+import { recordsAtStake } from "../lib/stakes.js";
 import { nameKey } from "../lib/stats.js";
-import { Card, KindTag, PlayerLink, RankBadge } from "./ui.jsx";
+import { Card, FactionTag, KindTag, PlayerLink, RankBadge } from "./ui.jsx";
 
 /** One player on the upcoming roster: linked with their rank if they're on the sheet. */
 function Who({ name, d, coop }) {
@@ -77,6 +79,79 @@ function Side({ side, rows, open, d }) {
   );
 }
 
+const NEEDS = {
+  win: { label: "with a win", cls: "bg-win-soft text-win-ink" },
+  loss: { label: "with a loss", cls: "bg-loss-soft text-loss-ink" },
+  play: { label: "by playing", cls: "bg-ink-800 text-ink-300" },
+};
+const STAKE_ICON = { mmr: Crown, record: Trophy, milestone: Flag };
+
+function StakeRow({ item, d }) {
+  const Icon = STAKE_ICON[item.type] || Medal;
+  const p = item.who && d.byKey.get(nameKey(item.who));
+  const needs = NEEDS[item.needs];
+  return (
+    <li className="flex items-start gap-3 py-2">
+      <Icon size={15} className={`mt-0.5 shrink-0 ${item.type === "milestone" ? "text-ink-400" : "text-amber"}`} aria-hidden />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {item.who ? (p ? <PlayerLink name={p.name} /> : <span className="font-medium text-ink-100">{item.who}</span>)
+            : item.faction ? <FactionTag faction={item.faction} /> : null}
+          <span className="font-semibold text-ink-100">{item.title}</span>
+          {needs && <span className={`rounded px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider ${needs.cls}`}>{needs.label}</span>}
+        </div>
+        <div className="text-xs text-ink-400">
+          {item.nation && <span className="text-ink-300">{item.nation} · </span>}{item.detail}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** Records and milestones this game could change, worked out from the roster and the season so far. */
+function AtStake({ d, u }) {
+  const items = useMemo(() => recordsAtStake(d, u), [d, u]);
+  const [all, setAll] = useState(false);
+  if (!items.length) return null;
+  const records = items.filter((i) => i.type !== "milestone");
+  const milestones = items.filter((i) => i.type === "milestone");
+  const shownRecords = all ? records : records.slice(0, 6);
+  const shownMilestones = all ? milestones : milestones.slice(0, 6);
+  const hidden = items.length - shownRecords.length - shownMilestones.length;
+  return (
+    <div className="mt-4 rounded-lg border border-ink-700/70 p-4">
+      <div className="mb-1 flex items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2 font-display text-lg font-semibold uppercase tracking-[0.12em] text-ink-100">
+          <Trophy size={16} className="text-amber" aria-hidden />Records at stake
+        </h3>
+        {(hidden > 0 || all) && (
+          <button type="button" onClick={() => setAll(!all)} className="font-mono text-[11px] uppercase tracking-wider text-amber hover:underline">
+            {all ? "Show fewer" : `Show all ${items.length}`}
+          </button>
+        )}
+      </div>
+      <div className="grid gap-x-6 md:grid-cols-2">
+        {shownRecords.length > 0 && (
+          <div>
+            <h4 className="mt-2 font-mono text-[10px] uppercase tracking-[0.2em] text-ink-500">Records</h4>
+            <ul className="divide-y divide-ink-800">{shownRecords.map((it, i) => <StakeRow key={`r${i}`} item={it} d={d} />)}</ul>
+          </div>
+        )}
+        {shownMilestones.length > 0 && (
+          <div>
+            <h4 className="mt-2 font-mono text-[10px] uppercase tracking-[0.2em] text-ink-500">Milestones</h4>
+            <ul className="divide-y divide-ink-800">{shownMilestones.map((it, i) => <StakeRow key={`m${i}`} item={it} d={d} />)}</ul>
+          </div>
+        )}
+      </div>
+      <p className="mt-2 text-[11px] text-ink-500">
+        Worked out from the lineup and the season so far, with the same rules as the Records page.
+        “Could take #1” uses the biggest MMR change from a single game so far, so it’s possible, not certain.
+      </p>
+    </div>
+  );
+}
+
 /** A title with Discord time tags shown in the reader's own time zone, as Discord does. */
 function TitleText({ text, now }) {
   return splitTimeTags(text).map((part, i) =>
@@ -122,6 +197,7 @@ export default function NextGame() {
       <div className="grid gap-4 md:grid-cols-2">
         {["Allies", "Axis"].map((s) => <Side key={s} side={s} rows={u.sides[s] || []} open={u.open_majors?.[s] || []} d={d} />)}
       </div>
+      <AtStake d={d} u={u} />
       {u.unknown_nations?.length > 0 && (
         <p className="mt-3 text-xs text-amber">Left out (not a nation the bot knows): {u.unknown_nations.join(", ")}</p>
       )}
