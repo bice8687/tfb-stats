@@ -9,11 +9,14 @@ from `main` / `docs/` at https://bice8687.github.io/tfb-stats/. Owner: bice8687.
   (separate private repo `tfb-stats-bot`), not by hand. `build:pages` keeps the live data file. A
   plain `vite build --outDir ../docs` would wipe it.
 - `bot/`: an old mirror of the bot's export code. The bot's real home is the `tfb-stats-bot` repo.
-- `README.md` covers the setup. `DATA_FORMAT.md` documents `season.json`.
+- `README.md` covers the setup. `DATA_FORMAT.md` documents `season.json` and `upcoming.json`.
+- `docs/data/upcoming.json` (the next game's roster) is also written by the bot, and also kept by `build:pages`.
 
 ## How it works
 - `web/src/lib/data.jsx` fetches `data/season.json?t=…` every 60 s and when the tab becomes visible.
   It swaps data only when `generated_at` changes, so filters, search and scroll stay put.
+  It also fetches `data/upcoming.json` each time; `components/NextGame.jsx` shows it on the Dashboard
+  while `active` is true. Names there that aren't on the MMR tab show as "New".
 - `web/src/lib/stats.js` does ALL derived stats (records, splits, streaks, nations, boards). It is pure and tested.
 - Routing: BrowserRouter with a basename taken from the built script's URL. GitHub Pages deep links go
   through `public/404.html` to `?/path`, and `main.jsx` restores the real path at startup. Keep that

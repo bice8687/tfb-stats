@@ -1,14 +1,19 @@
-// Builds the site into ../docs for GitHub Pages without touching the live data file
-// (docs/data/season.json is written by the Discord bot; a rebuild must not roll it back).
+// Builds the site into ../docs for GitHub Pages without touching the live data files
+// (docs/data/season.json and upcoming.json are written by the Discord bot; a rebuild must
+// not roll them back or delete them).
 import { execSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 
-const live = new URL("../../docs/data/season.json", import.meta.url);
-const keep = existsSync(live) ? readFileSync(live) : null;
+const LIVE = ["season.json", "upcoming.json"];
+const kept = LIVE.map((f) => {
+  const url = new URL(`../../docs/data/${f}`, import.meta.url);
+  return { f, url, buf: existsSync(url) ? readFileSync(url) : null };
+});
 execSync("npx vite build --outDir ../docs --emptyOutDir", { stdio: "inherit" });
 writeFileSync(new URL("../../docs/.nojekyll", import.meta.url), "");
-if (keep) {
+for (const { f, url, buf } of kept) {
+  if (!buf) continue;
   mkdirSync(new URL("../../docs/data/", import.meta.url), { recursive: true });
-  writeFileSync(live, keep);
-  console.log("Kept the live docs/data/season.json.");
+  writeFileSync(url, buf);
+  console.log(`Kept the live docs/data/${f}.`);
 }

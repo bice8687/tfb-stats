@@ -7,6 +7,9 @@ export const POLL_MS = 60_000;
 // from this script. In dev (vite) the base is "/".
 export const BASE = import.meta.env.DEV ? "/" : new URL(/* @vite-ignore */ "../", import.meta.url).pathname;
 export const DATA_URL = (import.meta.env.VITE_DATA_URL || `${BASE}data/season.json`);
+// The next game's roster, published by the bot's /upcoming command (see DATA_FORMAT.md).
+export const UPCOMING_URL = (import.meta.env.VITE_UPCOMING_URL || `${BASE}data/upcoming.json`);
+const bust = (url) => `${url}${url.includes("?") ? "&" : "?"}t=${Date.now()}`;
 
 const DataCtx = createContext(null);
 
@@ -16,10 +19,26 @@ export function DataProvider({ children }) {
   const [checkedAt, setCheckedAt] = useState(null);
   const [changedAt, setChangedAt] = useState(null);
   const lastStamp = useRef(null);
+  const [upcoming, setUpcoming] = useState(null);
+  const upcomingStamp = useRef(undefined);
+
+  // Optional file: missing (404) or unreadable just means no "Next game" card.
+  const loadUpcoming = useCallback(async () => {
+    try {
+      const res = await fetch(bust(UPCOMING_URL), { cache: "no-store" });
+      if (res.status === 404) { upcomingStamp.current = null; setUpcoming(null); return; }
+      if (!res.ok) return; // keep what we have
+      const json = await res.json();
+      if (!json || json.generated_at === upcomingStamp.current) return;
+      upcomingStamp.current = json.generated_at;
+      setUpcoming(json.active && json.sides ? json : null);
+    } catch { /* keep what we have */ }
+  }, []);
 
   const load = useCallback(async () => {
+    loadUpcoming();
     try {
-      const res = await fetch(`${DATA_URL}${DATA_URL.includes("?") ? "&" : "?"}t=${Date.now()}`, { cache: "no-store" });
+      const res = await fetch(bust(DATA_URL), { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       if (!json || !Array.isArray(json.games) || !Array.isArray(json.players)) throw new Error("data file is incomplete");
@@ -37,7 +56,7 @@ export function DataProvider({ children }) {
       setCheckedAt(new Date());
       setError(e.message || String(e)); // keep showing the last good data
     }
-  }, []);
+  }, [loadUpcoming]);
 
   useEffect(() => {
     load();
@@ -48,7 +67,7 @@ export function DataProvider({ children }) {
   }, [load]);
 
   const derived = useMemo(() => (raw ? derive(raw) : null), [raw]);
-  const value = useMemo(() => ({ d: derived, raw, error, checkedAt, changedAt, reload: load }), [derived, raw, error, checkedAt, changedAt, load]);
+  const value = useMemo(() => ({ d: derived, raw, upcoming, error, checkedAt, changedAt, reload: load }), [derived, raw, upcoming, error, checkedAt, changedAt, load]);
   return <DataCtx.Provider value={value}>{children}</DataCtx.Provider>;
 }
 

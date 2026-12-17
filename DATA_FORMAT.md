@@ -60,3 +60,30 @@ publish if anything that looks like one gets into the file.
 ## What only adds a data note
 DNF rows, duplicate rows in one game (first row counts), extra spaces in names or nations,
 look-alike names, totals that differ from the MMR tab's summary, and MMR_History_Log falling behind.
+
+# upcoming.json
+
+The next game's roster, for the Dashboard's "Next game" card. Written by the bot's `/upcoming`
+command (`upcoming.py` in `tfb-stats-bot`) from a lineup message in Discord, and rewritten about
+30 s after that message is edited. Names only, never Discord IDs; the same ID check as above
+blocks a publish. The site hides the card when the file is missing or `active` is false.
+
+```jsonc
+{
+  "schema": 1,
+  "active": true,                          // false after the game is logged, /upcoming clear, or the message is deleted
+  "generated_at": "2026-12-17T03:30:00Z",
+  "title": "TFB Game 34 · Saturday 8pm EST", // first line of the message if it isn't a nation line; "" otherwise
+  "posted_at": "2026-12-17T03:00:00Z",     // when the lineup message was posted / last edited (UTC)
+  "edited_at": "2026-12-17T03:28:00Z",     // null if never edited
+  "players": 25,
+  "sides": {
+    "Allies": [ { "nation": "USA", "power": "Major", "mains": ["buster922"], "coops": ["lambrosio"] } ],
+    "Axis":   [ { "nation": "Hungary", "power": "Minor", "mains": ["Roy"], "coops": [] } ]
+  },                                       // in the message's order. A name not in Player_Directory is the
+                                           // Discord username; "Unknown player" if the user can't be found
+  "open_majors": { "Allies": ["UK"], "Axis": [] },  // majors nobody has signed up for
+  "unknown_nations": ["Narnia"],           // lines with players but no nation the bot knows (left out)
+  "ignored": ["Filler (2)"]                // labels the parser skips, with how many people were under them
+}
+```

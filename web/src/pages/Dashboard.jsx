@@ -5,6 +5,7 @@ import { BarChart3, BookOpen, Crown, Flag, History, ListOrdered, Swords } from "
 import { useData } from "../lib/data.jsx";
 import { MIN_GAMES_SPLIT, histogram, nameKey, niceDomain, played, winRate } from "../lib/stats.js";
 import { Card, ChartTip, GameOutcome, PageTitle, PlayerLink, RankBadge, Stat, WinRate, fmt, pct } from "../components/ui.jsx";
+import NextGame from "../components/NextGame.jsx";
 
 // Validated categorical order (dark surface). Holders get a slot in order of their
 // first time at #1, so a colour never moves when new games arrive.
@@ -121,6 +122,8 @@ export default function Dashboard({ onRules }) {
           <BookOpen size={16} /> Disclaimer & rules
         </button>
       </PageTitle>
+
+      <NextGame />
 
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Stat label="Games played" value={fmt(d.games.length)} />
