@@ -1,9 +1,11 @@
 import { Link, useParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Users } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Crown, Flag, Trophy, Users } from "lucide-react";
 import { useData } from "../lib/data.jsx";
 import { kindOf, nameKey } from "../lib/stats.js";
+import { recordsSetIn } from "../lib/recap.js";
 import { formatGameDate } from "../lib/discordTime.js";
-import { Card, Empty, GameOutcome, KindTag, PlayerLink, RankBadge, ResultPill } from "../components/ui.jsx";
+import { Card, Empty, FactionTag, GameOutcome, KindTag, PlayerLink, RankBadge, ResultPill } from "../components/ui.jsx";
 
 /** Groups one side's rows by nation: the Main first, co-ops under it. */
 function groupSide(rows) {
@@ -75,6 +77,61 @@ function Side({ faction, rows, won, draw, d, game }) {
   );
 }
 
+/** Same record and outcome for several players becomes one line listing them all. */
+function groupRecords(items) {
+  const groups = new Map();
+  for (const it of items) {
+    const firstNation = it.title.startsWith("First time as ");
+    const key = firstNation ? "first-nation" : `${it.type}|${it.title}|${it.done}|${it.who ? "" : it.faction || ""}`;
+    if (!groups.has(key)) {
+      groups.set(key, { ...it, title: firstNation ? "First time on a nation" : it.title, people: [] });
+    }
+    if (it.who) groups.get(key).people.push({ name: it.who, note: firstNation ? it.nation : null });
+  }
+  return [...groups.values()];
+}
+
+function People({ people }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? people : people.slice(0, 6);
+  return (
+    <span>
+      {shown.map((x, i) => <span key={x.name}>{i ? ", " : ""}<PlayerLink name={x.name} className="font-normal" />{x.note && <span className="text-ink-500"> ({x.note})</span>}</span>)}
+      {people.length > shown.length && <button type="button" onClick={() => setAll(true)} className="ml-1 text-amber hover:underline">+{people.length - shown.length} more</button>}
+    </span>
+  );
+}
+
+function RecordsSet({ d, gameId }) {
+  const groups = useMemo(() => groupRecords(recordsSetIn(d, gameId)), [d, gameId]);
+  if (!groups.length) return null;
+  const records = groups.filter((g) => g.type !== "milestone");
+  const milestones = groups.filter((g) => g.type === "milestone");
+  const Row = ({ g }) => {
+    const Icon = g.type === "mmr" ? Crown : g.type === "record" ? Trophy : Flag;
+    return (
+      <li className="flex items-start gap-3 py-2 text-sm">
+        <Icon size={15} className={`mt-0.5 shrink-0 ${g.type === "milestone" ? "text-ink-400" : "text-amber"}`} aria-hidden />
+        <div className="min-w-0">
+          <div><span className="font-semibold text-ink-100">{g.title}</span>{g.done && <span className="text-ink-300"> · {g.done}</span>}</div>
+          <div className="text-xs text-ink-400">
+            {g.people.length ? <People people={g.people} /> : g.faction ? <FactionTag faction={g.faction} /> : g.detail}
+          </div>
+        </div>
+      </li>
+    );
+  };
+  return (
+    <Card title="Records & milestones" icon={Trophy} className="mb-6">
+      <div className="grid gap-x-6 md:grid-cols-2">
+        {records.length > 0 && <div><h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-500">Records</h3><ul className="divide-y divide-ink-800">{records.map((g, i) => <Row key={i} g={g} />)}</ul></div>}
+        {milestones.length > 0 && <div><h3 className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-500">Milestones</h3><ul className="divide-y divide-ink-800">{milestones.map((g, i) => <Row key={i} g={g} />)}</ul></div>}
+      </div>
+      <p className="mt-2 text-[11px] text-ink-500">Compared with every game before this one, using the Records page's rules. #1 changes come from the sheet's MMR history.</p>
+    </Card>
+  );
+}
+
 export default function Game() {
   const { id } = useParams();
   const { d } = useData();
@@ -100,8 +157,9 @@ export default function Game() {
       <div className="mb-6 flex flex-wrap items-center gap-4">
         <h1 className="font-display text-4xl font-semibold uppercase tracking-wide text-ink-100">Game {g.id}</h1>
         <GameOutcome result={g.result} />
-        <span className="font-mono text-xs text-ink-400">{g.date && <time dateTime={g.date}>{formatGameDate(g.date, { time: true })} · </time>}{g.players.length} players · {g.players.filter((r) => kindOf(r) === "Major").length} major mains</span>
+        <span className="font-mono text-xs text-ink-400">{g.date && <time dateTime={g.date}>{formatGameDate(g.date, { time: true })} · </time>}{g.players.length} players · {g.players.filter((r) => kindOf(r) === "Major").length} major mains{g.version && ` · TFB ${g.version}`}{g.ending && ` · Ended: ${g.ending}`}</span>
       </div>
+      <RecordsSet d={d} gameId={g.id} />
       <div className="grid gap-6 md:grid-cols-2">
         <Side faction="Allies" rows={allies} won={g.result === "Allies"} draw={draw} d={d} game={g.id} />
         <Side faction="Axis" rows={axis} won={g.result === "Axis"} draw={draw} d={d} game={g.id} />

@@ -166,3 +166,54 @@ export function niceDomain(values, pad = 10) {
   const step = span <= 150 ? 25 : span <= 400 ? 50 : 100;
   return [Math.floor(lo / step) * step, Math.ceil(hi / step) * step];
 }
+
+// ---- Activity and dates ----------------------------------------------------
+
+export const INACTIVE_DAYS = 30;
+const DAY = 86_400_000;
+
+/**
+ * When a player last played: { game, date, before }.
+ * date is that game's date; if it has none (early games), it's the first later game that has
+ * one and before = true, meaning "played before this date". date is null if nothing is dated.
+ */
+export function lastPlayed(d, p) {
+  const last = p.history[p.history.length - 1];
+  if (!last) return null;
+  const g = d.gameById.get(last.game);
+  if (g?.date) return { game: last.game, date: g.date, before: false };
+  const later = d.games.find((x) => x.id > last.game && x.date);
+  return { game: last.game, date: later?.date || null, before: Boolean(later) };
+}
+
+/** True when the player's last game is known to be more than `days` ago. Unknown dates count as active. */
+export function isInactive(lp, now = Date.now(), days = INACTIVE_DAYS) {
+  const ms = lp?.date ? Date.parse(lp.date) : NaN;
+  return Number.isFinite(ms) && now - ms > days * DAY;
+}
+
+/** Game IDs (in order) that have no date yet. Charts use real dates only when this is empty. */
+export function undatedGames(d, ids = d.games.map((g) => g.id)) {
+  return ids.filter((id) => !d.gameById.get(id)?.date);
+}
+
+// ---- Head-to-head -----------------------------------------------------------
+
+/**
+ * Every game two players both played (DNF rows aren't games played).
+ * together: A's record when on the same side. against: A's record when on opposite sides.
+ */
+export function headToHead(d, a, b) {
+  const together = blank(), against = blank();
+  const games = [];
+  if (!a || !b || a.key === b.key) return { together, against, games };
+  for (const g of d.games) {
+    const ra = g.players.find((r) => nameKey(r.name) === a.key);
+    const rb = g.players.find((r) => nameKey(r.name) === b.key);
+    if (!ra || !rb) continue;
+    const same = ra.faction === rb.faction;
+    tally(same ? together : against, ra.result);
+    games.push({ game: g.id, date: g.date || null, same, a: ra, b: rb, result: ra.result });
+  }
+  return { together, against, games };
+}

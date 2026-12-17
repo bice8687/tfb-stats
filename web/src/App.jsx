@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
-import { Activity, AlertTriangle, BookOpen, Crosshair, ListOrdered, Medal, Swords, Trophy } from "lucide-react";
+import { Activity, AlertTriangle, BookOpen, Crosshair, GitCompare, ListOrdered, Medal, Swords, Trophy } from "lucide-react";
 import { ago, useData, useNow } from "./lib/data.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import Leaderboard from "./pages/Leaderboard.jsx";
@@ -9,6 +9,7 @@ import Games from "./pages/Games.jsx";
 import Game from "./pages/Game.jsx";
 import HallOfFame from "./pages/HallOfFame.jsx";
 import Records from "./pages/Records.jsx";
+import HeadToHead from "./pages/HeadToHead.jsx";
 import RulesModal from "./pages/RulesModal.jsx";
 import { Empty } from "./components/ui.jsx";
 
@@ -18,6 +19,7 @@ const NAV = [
   { to: "/games", label: "Matches", icon: Swords },
   { to: "/hall-of-fame", label: "Hall of Fame", icon: Trophy },
   { to: "/records", label: "Records", icon: Medal },
+  { to: "/head-to-head", label: "Head-to-head", icon: GitCompare },
 ];
 
 function ScrollToTop() {
@@ -93,6 +95,7 @@ export default function App() {
             <Route path="/game/:id" element={<Game />} />
             <Route path="/hall-of-fame" element={<HallOfFame />} />
             <Route path="/records" element={<Records />} />
+            <Route path="/head-to-head" element={<HeadToHead />} />
             <Route path="*" element={<Empty>That page doesn't exist. Try the leaderboard.</Empty>} />
           </Routes>
         )}

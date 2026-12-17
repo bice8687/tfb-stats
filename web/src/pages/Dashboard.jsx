@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { Bar, CartesianGrid, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Dot } from "recharts";
 import { BarChart3, BookOpen, Crown, Flag, History, ListOrdered, Swords } from "lucide-react";
 import { useData } from "../lib/data.jsx";
-import { MIN_GAMES_SPLIT, histogram, nameKey, niceDomain, played, winRate } from "../lib/stats.js";
+import { MIN_GAMES_SPLIT, histogram, nameKey, niceDomain, played, undatedGames, winRate } from "../lib/stats.js";
+import { gameAxis, withDates } from "../components/gameAxis.js";
 import { Card, ChartTip, GameOutcome, PageTitle, PlayerLink, RankBadge, Stat, WinRate, fmt, pct } from "../components/ui.jsx";
 import NextGame from "../components/NextGame.jsx";
 import { formatGameDate } from "../lib/discordTime.js";
@@ -13,13 +14,15 @@ import { formatGameDate } from "../lib/discordTime.js";
 const SLOTS = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef"];
 const OTHER = "#7b8597";
 
-function RaceForFirst({ history, topCounts }) {
+function RaceForFirst({ history, topCounts, gameById }) {
   const colors = useMemo(() => {
     const m = new Map();
     for (const h of history) if (!m.has(nameKey(h.top))) m.set(nameKey(h.top), m.size < SLOTS.length ? SLOTS[m.size] : OTHER);
     return m;
   }, [history]);
-  const data = history.map((h) => ({ game: h.game, label: `G${h.game}`, mmr: h.mmr, top: h.top }));
+  const data = withDates(history.map((h) => ({ game: h.game, mmr: h.mmr, top: h.top })), gameById);
+  const missing = data.filter((x) => !x.date).length;
+  const byDate = missing === 0;
   if (!data.length) return <p className="text-sm text-ink-400">No history yet.</p>;
   return (
     <>
@@ -27,11 +30,11 @@ function RaceForFirst({ history, topCounts }) {
         <ResponsiveContainer>
           <LineChart data={data} margin={{ top: 10, right: 16, bottom: 0, left: -8 }}>
             <CartesianGrid vertical={false} />
-            <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "#283142" }} minTickGap={14} />
+            <XAxis {...gameAxis(byDate)} tickLine={false} axisLine={{ stroke: "#283142" }} minTickGap={14} />
             <YAxis tickLine={false} axisLine={false} domain={niceDomain(data.map((x) => x.mmr), 20)} width={52} />
             <Tooltip cursor={{ stroke: "#566176", strokeDasharray: "3 3" }} content={<ChartTip render={(pl) => {
               const t = pl[0].payload;
-              return <><div className="font-semibold text-ink-100">After game {t.game}</div><div><span style={{ color: colors.get(nameKey(t.top)) }}>■</span> {t.top} · {t.mmr}</div></>;
+              return <><div className="font-semibold text-ink-100">After game {t.game}{t.date && <span className="ml-1 font-normal text-ink-400">· {formatGameDate(t.date)}</span>}</div><div><span style={{ color: colors.get(nameKey(t.top)) }}>■</span> {t.top} · {t.mmr}</div></>;
             }} />} />
             <Line type="stepAfter" dataKey="mmr" stroke="#3a4558" strokeWidth={2} isAnimationActive={false}
               dot={(props) => <Dot key={props.index} cx={props.cx} cy={props.cy} r={4.5} fill={colors.get(nameKey(props.payload.top))} stroke="#111620" strokeWidth={2} />}
@@ -39,6 +42,7 @@ function RaceForFirst({ history, topCounts }) {
           </LineChart>
         </ResponsiveContainer>
       </div>
+      {!byDate && missing < data.length && <p className="mt-1 text-[11px] text-ink-500">Spaced by game number until every game has a date ({missing} still {missing === 1 ? "doesn't" : "don't"}).</p>}
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
         {topCounts.map((t) => (
           <li key={t.name} className="flex items-center gap-1.5">
@@ -154,7 +158,7 @@ export default function Dashboard({ onRules }) {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Race for #1" icon={Crown}><RaceForFirst history={d.history} topCounts={d.topCounts} /></Card>
+        <Card title="Race for #1" icon={Crown}><RaceForFirst history={d.history} topCounts={d.topCounts} gameById={d.gameById} /></Card>
         <Card title="MMR distribution" icon={BarChart3}><Distribution players={ranked} /></Card>
 
         <Card title="Top 10" icon={ListOrdered} action={<Link to="/leaderboard" className="text-xs text-amber hover:underline">Full leaderboard →</Link>}>

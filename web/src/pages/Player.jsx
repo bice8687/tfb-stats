@@ -1,15 +1,18 @@
 import { Link, useParams } from "react-router-dom";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ChevronLeft, ChevronRight, Flame, LineChart as LineIcon, Map, Shield, Swords } from "lucide-react";
-import { useData } from "../lib/data.jsx";
-import { KIND_LABEL, findPlayer, niceDomain, winRate } from "../lib/stats.js";
-import { formatGameDate } from "../lib/discordTime.js";
+import { CalendarClock, ChevronLeft, ChevronRight, Flame, GitCompare, LineChart as LineIcon, Map, Shield, Swords } from "lucide-react";
+import { useData, useNow } from "../lib/data.jsx";
+import { INACTIVE_DAYS, KIND_LABEL, findPlayer, isInactive, lastPlayed, niceDomain, undatedGames, winRate } from "../lib/stats.js";
+import { formatGameDate, relativeTime } from "../lib/discordTime.js";
+import { gameAxis, withDates } from "../components/gameAxis.js";
 import { Card, ChartTip, Empty, FactionTag, FormStrip, KindTag, PageTitle, RankBadge, Record, ResultPill, Stat, WinRate, fmt, pct, playerPath } from "../components/ui.jsx";
 
 const ALLIED = "#338ced", AXIS = "#eb6263";
 
-function MmrChart({ timeline, rules }) {
-  const data = timeline.map((t) => ({ ...t, label: `G${t.game}` }));
+function MmrChart({ timeline, rules, d }) {
+  const data = withDates(timeline, d.gameById);
+  const missing = undatedGames(d, timeline.map((t) => t.game)).length;
+  const byDate = missing === 0;
   const last = data[data.length - 1];
   return (
     <div>
@@ -21,12 +24,12 @@ function MmrChart({ timeline, rules }) {
         <ResponsiveContainer>
           <LineChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: -8 }}>
             <CartesianGrid vertical={false} />
-            <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "#283142" }} minTickGap={12} />
+            <XAxis {...gameAxis(byDate)} tickLine={false} axisLine={{ stroke: "#283142" }} minTickGap={12} />
             <YAxis tickLine={false} axisLine={false} domain={niceDomain(data.flatMap((t) => [t.allied, t.axis]))} width={52} />
             <Tooltip cursor={{ stroke: "#566176", strokeDasharray: "3 3" }} content={<ChartTip render={(pl) => {
               const t = pl[0].payload;
               return (<>
-                <div className="mb-1 font-semibold text-ink-100">Game {t.game}{t.dnf ? " (DNF)" : ""}</div>
+                <div className="mb-1 font-semibold text-ink-100">Game {t.game}{t.dnf ? " (DNF)" : ""}{t.date && <span className="ml-1 font-normal text-ink-400">· {formatGameDate(t.date)}</span>}</div>
                 <div>Change: <b className={t.delta > 0 ? "text-win-ink" : t.delta < 0 ? "text-loss-ink" : ""}>{t.delta > 0 ? "+" : ""}{t.delta}</b></div>
                 <div className="text-allied-ink">Allied {t.allied}</div>
                 <div className="text-axis-ink">Axis {t.axis}</div>
@@ -39,6 +42,7 @@ function MmrChart({ timeline, rules }) {
       </div>
       <p className="mt-2 text-[11px] text-ink-500">
         Rebuilt game by game with the sheet's own point table ({rules?.threshold_note}). The end values match the MMR tab exactly. MVP, captain and penalty adjustments only apply to Total MMR.
+        {!byDate && ` Spaced by game number: it switches to real dates once every game here has one (${missing} still ${missing === 1 ? "doesn't" : "don't"}).`}
       </p>
     </div>
   );
@@ -64,6 +68,7 @@ function SplitTable({ title, rows }) {
 export default function Player() {
   const { name } = useParams();
   const { d, raw } = useData();
+  const now = useNow();
   const p = findPlayer(d, name);
   if (!p) return <Empty>No player called “{name}”. <Link className="text-amber underline" to="/leaderboard">Back to the leaderboard</Link></Empty>;
 
@@ -71,6 +76,8 @@ export default function Player() {
   const i = ranked.indexOf(p);
   const prev = i > 0 ? ranked[i - 1] : null, next = i >= 0 && i < ranked.length - 1 ? ranked[i + 1] : null;
   const s = p.streaks;
+  const lp = lastPlayed(d, p);
+  const inactive = isInactive(lp, now);
   const lean = p.faction.Allies.w + p.faction.Allies.l + p.faction.Allies.d >= p.faction.Axis.w + p.faction.Axis.l + p.faction.Axis.d ? "Allies" : "Axis";
 
   return (
@@ -90,6 +97,14 @@ export default function Player() {
           <h1 className="truncate font-display text-4xl font-semibold tracking-wide text-ink-100">{p.name}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-ink-400">
             <span>Plays mostly</span><FactionTag faction={lean} />
+            {lp && (
+              <span className={`flex items-center gap-1 ${inactive ? "text-amber" : ""}`} title={inactive ? `No games in the last ${INACTIVE_DAYS} days` : undefined}>
+                <CalendarClock size={13} />Last game <Link to={`/game/${lp.game}`} className="font-mono text-ink-200 hover:text-amber">#{lp.game}</Link>
+                {lp.date && <span>· {lp.before ? `before ${formatGameDate(lp.date)}` : relativeTime(Date.parse(lp.date), now)}</span>}
+                {inactive && <span className="rounded bg-amber-soft px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider">Inactive</span>}
+              </span>
+            )}
+            <Link to={`/head-to-head?a=${encodeURIComponent(p.name)}`} className="flex items-center gap-1 text-ink-300 hover:text-amber"><GitCompare size={13} />Compare</Link>
             {s.current && <span className={`flex items-center gap-1 ${s.current.type === "Win" ? "text-win-ink" : "text-loss-ink"}`}><Flame size={13} />{s.current.len}-game {s.current.type === "Win" ? "win" : "losing"} streak</span>}
           </div>
         </div>
@@ -106,7 +121,7 @@ export default function Player() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card title="MMR by game" icon={LineIcon} className="lg:col-span-2">
-          {p.timeline ? <MmrChart timeline={p.timeline} rules={raw.rules} /> : <Empty>No game-by-game chart for this player: the rebuilt values don't match the sheet, so only the sheet totals are shown.</Empty>}
+          {p.timeline ? <MmrChart timeline={p.timeline} rules={raw.rules} d={d} /> : <Empty>No game-by-game chart for this player: the rebuilt values don't match the sheet, so only the sheet totals are shown.</Empty>}
         </Card>
         <Card title="Streaks" icon={Flame}>
           <dl className="space-y-3 text-sm">

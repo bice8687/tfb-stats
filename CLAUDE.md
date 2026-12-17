@@ -20,6 +20,10 @@ from `main` / `docs/` at https://bice8687.github.io/tfb-stats/. Owner: bice8687.
 - `web/src/lib/stats.js` does ALL derived stats (records, splits, streaks, nations, boards). It is pure and tested.
 - `web/src/lib/stakes.js` works out the Next game card's "Records at stake" (records and milestones one
   more game could change for the roster), from `derive()` output plus upcoming.json. Pure and tested.
+- `web/src/lib/recap.js` reuses it for a game page's "Records & milestones": stakes from the games before
+  it, kept only if the result made them happen; #1 changes come from `history`. Pure and tested.
+- Charts use real dates (`components/gameAxis.js`) only once every game in them has a date; until then
+  they're spaced by game number. "Inactive" = no game in the last 30 days (`INACTIVE_DAYS` in stats.js).
 - Routing: BrowserRouter with a basename taken from the built script's URL. GitHub Pages deep links go
   through `public/404.html` to `?/path`, and `main.jsx` restores the real path at startup. Keep that
   restore in `main.jsx`: placed in `index.html` it breaks relative asset URLs on 2-segment paths.

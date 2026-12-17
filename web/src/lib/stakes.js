@@ -52,9 +52,9 @@ function bestIronRun(p, ids) {
 function reach(next, rec, key) {
   if (next < rec.best || next <= 0) return null;
   const sole = rec.who.length === 1 && rec.who[0] === key;
-  if (next === rec.best) return { kind: "tie", text: `ties the record (${rec.best})` };
-  if (sole) return { kind: "extend", text: `extends their record to ${next}` };
-  return { kind: "break", text: `sets a new record (${next}, was ${rec.best})` };
+  if (next === rec.best) return { kind: "tie", next, text: `ties the record (${rec.best})` };
+  if (sole) return { kind: "extend", next, text: `extends their record to ${next}` };
+  return { kind: "break", next, was: rec.best, text: `sets a new record (${next}, was ${rec.best})` };
 }
 
 const ordinal = (n) => {
@@ -121,28 +121,28 @@ export function recordsAtStake(d, u) {
     const cur = p.streaks.current;
     const curWins = cur?.type === "Win" ? cur.len : 0;
     const ws = reach(curWins + 1, recWinStreak, p.key);
-    if (ws && curWins > 0) add({ ...base, type: "record", needs: "win", rank: ws.kind === "tie" ? 12 : 10, title: "Longest win streak", detail: `On ${curWins} straight wins; a win ${ws.text}` });
+    if (ws && curWins > 0) add({ ...base, type: "record", needs: "win", rank: ws.kind === "tie" ? 12 : 10, change: ws, title: "Longest win streak", detail: `On ${curWins} straight wins; a win ${ws.text}` });
 
     const w = reach(p.record.w + 1, recWins, p.key);
-    if (w) add({ ...base, type: "record", needs: "win", rank: w.kind === "tie" ? 13 : 11, title: "Most wins", detail: `${p.record.w} wins; a win ${w.text}` });
+    if (w) add({ ...base, type: "record", needs: "win", rank: w.kind === "tie" ? 13 : 11, change: w, title: "Most wins", detail: `${p.record.w} wins; a win ${w.text}` });
 
     const g = reach(p.games + 1, recGames, p.key);
-    if (g) add({ ...base, type: "record", needs: "play", rank: g.kind === "tie" ? 15 : 14, title: "Most games played", detail: `${p.games} games; playing ${g.text}` });
+    if (g) add({ ...base, type: "record", needs: "play", rank: g.kind === "tie" ? 15 : 14, change: g, title: "Most games played", detail: `${p.games} games; playing ${g.text}` });
 
     const ironNow = currentIronRun(p, ids);
     const iron = reach(ironNow + 1, recIron, p.key);
-    if (iron && ironNow > 0) add({ ...base, type: "record", needs: "play", rank: iron.kind === "tie" ? 17 : 16, title: "Most consecutive games", detail: `Played the last ${ironNow} in a row; playing ${iron.text}` });
+    if (iron && ironNow > 0) add({ ...base, type: "record", needs: "play", rank: iron.kind === "tie" ? 17 : 16, change: iron, title: "Most consecutive games", detail: `Played the last ${ironNow} in a row; playing ${iron.text}` });
 
     const newNation = !p.nations.has(r.nation);
     if (newNation) {
       const n = reach(p.nationList.length + 1, recNations, p.key);
-      if (n) add({ ...base, type: "record", needs: "play", rank: n.kind === "tie" ? 19 : 18, title: "Most nations played", detail: `First time as ${r.nation}; ${n.text}` });
+      if (n) add({ ...base, type: "record", needs: "play", rank: n.kind === "tie" ? 19 : 18, change: n, title: "Most nations played", detail: `First time as ${r.nation}; ${n.text}` });
     }
 
     // Losing streak, shown as "at risk".
     const curLosses = cur?.type === "Loss" ? cur.len : 0;
     const ls = reach(curLosses + 1, recLossStreak, p.key);
-    if (ls && curLosses > 0) add({ ...base, type: "record", needs: "loss", rank: 30, title: "Longest losing streak", detail: `Lost the last ${curLosses}; a loss ${ls.text}` });
+    if (ls && curLosses > 0) add({ ...base, type: "record", needs: "loss", rank: 30, change: ls, title: "Longest losing streak", detail: `Lost the last ${curLosses}; a loss ${ls.text}` });
 
     // Milestones
     if ((p.games + 1) % 10 === 0) add({ ...base, type: "milestone", needs: "play", rank: 40, title: `${ordinal(p.games + 1)} game`, detail: `${p.games} played so far` });
@@ -153,7 +153,7 @@ export function recordsAtStake(d, u) {
   // Game-wide records
   const biggest = d.games.reduce((a, b) => (b.players.length > a.players.length ? b : a), d.games[0]);
   if (biggest && roster.length > biggest.players.length) {
-    add({ type: "record", needs: "play", rank: 20, who: null, title: "Biggest game", detail: `${roster.length} signed up; the record is ${biggest.players.length} (game ${biggest.id})` });
+    add({ type: "record", needs: "play", rank: 20, who: null, change: { kind: "break", next: roster.length, was: biggest.players.length }, title: "Biggest game", detail: `${roster.length} signed up; the record is ${biggest.players.length} (game ${biggest.id})` });
   }
   const factionRuns = streaksOf(d.games.map((g) => ({ game: g.id, result: g.result === "Draw" ? "Draw" : g.result === "Allies" ? "Win" : "Loss" })));
   const run = factionRuns.current;
@@ -161,8 +161,9 @@ export function recordsAtStake(d, u) {
     const faction = run.type === "Win" ? "Allies" : "Axis";
     const best = (run.type === "Win" ? factionRuns.bestWin : factionRuns.worstLoss)?.len || 0;
     if (run.len + 1 >= best) {
-      const what = run.len + 1 === best ? `ties the record (${best})` : run.len === best ? `extends the record to ${run.len + 1}` : `sets a new record (${run.len + 1})`;
-      add({ type: "record", needs: "win", rank: 21, who: null, faction, title: `Longest ${faction === "Allies" ? "Allied" : "Axis"} run`, detail: `${faction} have won the last ${run.len}; ${faction === "Allies" ? "an Allied" : "an Axis"} win ${what}` });
+      const kind = run.len + 1 === best ? "tie" : run.len === best ? "extend" : "break";
+      const what = kind === "tie" ? `ties the record (${best})` : kind === "extend" ? `extends the record to ${run.len + 1}` : `sets a new record (${run.len + 1})`;
+      add({ type: "record", needs: "win", rank: 21, who: null, faction, change: { kind, next: run.len + 1, was: best }, title: `Longest ${faction === "Allies" ? "Allied" : "Axis"} run`, detail: `${faction} have won the last ${run.len}; ${faction === "Allies" ? "an Allied" : "an Axis"} win ${what}` });
     }
   }
 

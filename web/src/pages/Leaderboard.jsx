@@ -2,7 +2,8 @@ import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { useData } from "../lib/data.jsx";
-import { winRate } from "../lib/stats.js";
+import { INACTIVE_DAYS, isInactive, lastPlayed, winRate } from "../lib/stats.js";
+import { formatGameDate, relativeTime } from "../lib/discordTime.js";
 import { Card, Empty, FormStrip, PageTitle, PlayerLink, RankBadge, Record, Segmented, WinRate, fmt } from "../components/ui.jsx";
 
 const COLS = [
@@ -20,6 +21,7 @@ const COLS = [
   { key: "mvp", label: "MVP", get: (p) => p.mvp },
   { key: "cap", label: "Capt.", get: (p) => p.captain_wins, title: "Winning draft captain" },
   { key: "pen", label: "Pen.", get: (p) => p.penalty, title: "MMR penalty" },
+  { key: "last", label: "Last game", get: (p) => p.last?.game ?? -1, title: `Game number and date of their last game. Amber = none in the last ${INACTIVE_DAYS} days.` },
   { key: "form", label: "Last 10", get: () => 0, sortable: false, align: "left" },
 ];
 
@@ -28,6 +30,8 @@ export default function Leaderboard() {
   const [params, setParams] = useSearchParams();
   const q = params.get("q") || "";
   const min = Number(params.get("min") || 0);
+  const active = params.get("active") === "1";
+  const now = Date.now();
   const sort = params.get("sort") || "rank";
   const dir = params.get("dir") || (sort === "rank" || sort === "name" ? "asc" : "desc");
 
@@ -44,13 +48,16 @@ export default function Leaderboard() {
   const rows = useMemo(() => {
     const col = COLS.find((c) => c.key === sort) || COLS[0];
     const needle = q.trim().toLowerCase();
-    const list = d.players.filter((p) => p.onSheet && p.games >= min && (!needle || p.name.toLowerCase().includes(needle)));
+    const list = d.players
+      .filter((p) => p.onSheet && p.games >= min && (!needle || p.name.toLowerCase().includes(needle)))
+      .map((p) => { const last = lastPlayed(d, p); return Object.assign(Object.create(p), { last, inactive: isInactive(last, now) }); })
+      .filter((p) => !active || !p.inactive);
     const mul = dir === "asc" ? 1 : -1;
     return [...list].sort((a, b) => {
       const va = col.get(a), vb = col.get(b);
       return (va < vb ? -1 : va > vb ? 1 : 0) * mul || (a.rank ?? 1e9) - (b.rank ?? 1e9);
     });
-  }, [d, q, min, sort, dir]);
+  }, [d, q, min, sort, dir, active]);
 
   const mmrSort = ["allied", "axis"].includes(sort) ? sort : sort === "total" ? "total" : "";
 
@@ -71,6 +78,8 @@ export default function Leaderboard() {
           </label>
           <Segmented label="Minimum games" value={String(min)} onChange={(v) => set({ min: v === "0" ? "" : v })}
             options={[{ value: "0", label: "All" }, { value: "10", label: "10+ games" }, { value: "20", label: "20+ games" }]} />
+          <Segmented label="Activity" value={active ? "1" : "0"} onChange={(v) => set({ active: v === "1" ? "1" : "" })}
+            options={[{ value: "0", label: "Everyone" }, { value: "1", label: `Active (${INACTIVE_DAYS} days)` }]} />
           <Segmented label="Sort by MMR" value={mmrSort} onChange={(v) => set({ sort: v, dir: "" })}
             options={[{ value: "total", label: "Total" }, { value: "allied", label: "Allied MMR" }, { value: "axis", label: "Axis MMR" }]} />
         </div>
@@ -78,7 +87,7 @@ export default function Leaderboard() {
           <div className="p-4"><Empty>No players match.</Empty></div>
         ) : (
           <div className="overflow-x-auto scroll-thin">
-            <table className="w-full min-w-[1180px] text-sm">
+            <table className="w-full min-w-[1300px] text-sm">
               <thead>
                 <tr className="border-b border-ink-700/60 text-[11px] uppercase tracking-wider text-ink-400">
                   {COLS.map((c) => (
@@ -112,6 +121,12 @@ export default function Leaderboard() {
                     <td className="px-3 py-2 text-right font-mono tabular-nums">{p.mvp || <span className="text-ink-600">0</span>}</td>
                     <td className="px-3 py-2 text-right font-mono tabular-nums">{p.captain_wins || <span className="text-ink-600">0</span>}</td>
                     <td className="px-3 py-2 text-right font-mono tabular-nums">{p.penalty ? <span className="text-loss-ink">-{Math.abs(p.penalty)}</span> : <span className="text-ink-600">0</span>}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right text-xs" title={p.last?.date ? formatGameDate(p.last.date) : undefined}>
+                      {p.last ? <span className={p.inactive ? "text-amber" : "text-ink-300"}>
+                        <span className="font-mono">#{p.last.game}</span>
+                        {p.last.date && <span className="ml-1.5">{p.last.before ? `before ${formatGameDate(p.last.date)}` : relativeTime(Date.parse(p.last.date), now)}</span>}
+                      </span> : "—"}
+                    </td>
                     <td className="px-3 py-2"><FormStrip history={p.history} last={10} /></td>
                   </tr>
                 ))}
@@ -122,6 +137,7 @@ export default function Leaderboard() {
         <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-ink-700/60 px-4 py-3 text-[11px] text-ink-400">
           <span>Rank, MMR, Major Wins, MVP, Captain and Penalty come from the MMR tab. Records and win rates come from Game_Log.</span>
           <span>Win % = W/(W+L), draws excluded; (n) is the sample size.</span>
+          <span><span className="text-amber">Amber</span> last game: none in the last {INACTIVE_DAYS} days.</span>
           <span>Strip: green win, red loss, gray draw; underline blue = Allies, amber = Axis.</span>
           {d.players.some((p) => p.dnf.length) && <span><span className="text-amber">*</span> has a DNF game that isn't counted.</span>}
         </div>

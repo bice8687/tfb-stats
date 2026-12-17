@@ -40,3 +40,38 @@ test("DNF row not counted for Wasdas", () => {
 test("best board respects the 10-game minimum", () => {
   for (const x of rateBoard(d.players, (p) => p.record, { min: MIN_GAMES_OVERALL })) assert.ok(x.n >= 10);
 });
+
+import { headToHead, isInactive, lastPlayed, undatedGames } from "./stats.js";
+
+test("head-to-head splits same-side and opposite-side games", () => {
+  const mini = derive({
+    players: [{ name: "A", rank: 1 }, { name: "B", rank: 2 }],
+    games: [
+      { id: 1, result: "Allies", players: [{ name: "A", nation: "UK", faction: "Allies", power: "Major", role: "Main", result: "Win" }, { name: "B", nation: "Germany", faction: "Axis", power: "Major", role: "Main", result: "Loss" }] },
+      { id: 2, result: "Axis", players: [{ name: "A", nation: "UK", faction: "Allies", power: "Major", role: "Main", result: "Loss" }, { name: "B", nation: "USA", faction: "Allies", power: "Major", role: "Main", result: "Loss" }] },
+      { id: 3, result: "Allies", players: [{ name: "A", nation: "UK", faction: "Allies", power: "Major", role: "Main", result: "Win" }] },
+    ],
+  });
+  const h = headToHead(mini, mini.byKey.get("a"), mini.byKey.get("b"));
+  assert.deepEqual(h.against, { w: 1, l: 0, d: 0 });
+  assert.deepEqual(h.together, { w: 0, l: 1, d: 0 });
+  assert.deepEqual(h.games.map((g) => g.game), [1, 2]);
+  assert.equal(headToHead(mini, mini.byKey.get("a"), mini.byKey.get("a")).games.length, 0);
+});
+
+test("last played falls back to 'before' the first later dated game", () => {
+  const mini = derive({
+    players: [{ name: "A" }, { name: "B" }],
+    games: [
+      { id: 1, result: "Allies", players: [{ name: "A", nation: "UK", faction: "Allies", power: "Major", role: "Main", result: "Win" }] },
+      { id: 2, result: "Allies", date: "2026-08-22T16:00:00Z", players: [{ name: "B", nation: "UK", faction: "Allies", power: "Major", role: "Main", result: "Win" }] },
+    ],
+  });
+  assert.deepEqual(lastPlayed(mini, mini.byKey.get("a")), { game: 1, date: "2026-08-22T16:00:00Z", before: true });
+  assert.deepEqual(lastPlayed(mini, mini.byKey.get("b")), { game: 2, date: "2026-08-22T16:00:00Z", before: false });
+  const now = Date.parse("2026-09-30T00:00:00Z");
+  assert.equal(isInactive(lastPlayed(mini, mini.byKey.get("b")), now), true);
+  assert.equal(isInactive(lastPlayed(mini, mini.byKey.get("b")), Date.parse("2026-09-01T00:00:00Z")), false);
+  assert.equal(isInactive({ game: 1, date: null }, now), false);
+  assert.deepEqual(undatedGames(mini), [1]);
+});
