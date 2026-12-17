@@ -1,0 +1,40 @@
+# TFB Stats website: notes for Claude Code
+
+React 18 + Vite 5 + Tailwind 3 + Recharts 2 + lucide-react single-page app. It is served by GitHub Pages
+from `main` / `docs/` at https://bice8687.github.io/tfb-stats/. Owner: bice8687. The repo is PUBLIC.
+
+## Layout
+- `web/`: source. `npm install`, `npm run dev`, `npm test` (stats tests), `npm run build:pages`.
+- `docs/`: the BUILT site that Pages serves. `docs/data/season.json` is written by the Discord bot
+  (separate private repo `tfb-stats-bot`), not by hand. `build:pages` keeps the live data file. A
+  plain `vite build --outDir ../docs` would wipe it.
+- `bot/`: an old mirror of the bot's export code. The bot's real home is the `tfb-stats-bot` repo.
+- `README.md` covers the setup. `DATA_FORMAT.md` documents `season.json`.
+
+## How it works
+- `web/src/lib/data.jsx` fetches `data/season.json?t=…` every 60 s and when the tab becomes visible.
+  It swaps data only when `generated_at` changes, so filters, search and scroll stay put.
+- `web/src/lib/stats.js` does ALL derived stats (records, splits, streaks, nations, boards). It is pure and tested.
+- Routing: BrowserRouter with a basename taken from the built script's URL. GitHub Pages deep links go
+  through `public/404.html` to `?/path`, and `main.jsx` restores the real path at startup. Keep that
+  restore in `main.jsx`: placed in `index.html` it breaks relative asset URLs on 2-segment paths.
+- `VITE_ROUTER=hash` builds a HashRouter variant (used for the Claude preview artifact).
+
+## Data rules (decided with the owner: keep them)
+- MMR, rank, Major Wins, MVP, captain wins and penalties are copied from the sheet's MMR tab. Never recompute them.
+- Records, win rates, nations, roles and streaks come from Game_Log. Win rate = W/(W+L). Draws are
+  excluded, and the sample size is always shown next to a rate.
+- Best/worst boards: 10+ games overall, or 3+ for one nation, side or role. A DNF is not a game played.
+  A draw ends a streak.
+- Per-game MMR charts use the bot's `timelines`, which exist only when the replay matches the sheet exactly.
+- No Discord IDs anywhere: in the site, in its data, or in this repo.
+
+## Look
+- A dark "tactical" theme. Allied is blue `#338ced`, Axis is red `#eb6263`, with amber accents. Gold, silver
+  and bronze mark ranks 1 to 3. Result pills: green win, red loss, gray draw.
+- The chart colours passed a colour-blind check on the `#111620` surface. Keep a series' colour tied to
+  the entity (Race for #1 assigns colours by first time at #1).
+
+## Checking changes
+Build, then serve `docs/` under a `/tfb-stats/` path and open deep links (`/player/Volgar`,
+`/game/17`) directly, at desktop and phone widths. No console errors.
