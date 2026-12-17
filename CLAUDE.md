@@ -22,6 +22,11 @@ from `main` / `docs/` at https://bice8687.github.io/tfb-stats/. Owner: bice8687.
   more game could change for the roster), from `derive()` output plus upcoming.json. Pure and tested.
 - `web/src/lib/recap.js` reuses it for a game page's "Records & milestones": stakes from the games before
   it, kept only if the result made them happen; #1 changes come from `history`. Pure and tested.
+- `web/src/lib/compare.js`: the Compare page's side-by-side rows (a row is marked "better" only when both
+  players meet the sample minimum), per-nation rows, personal records and game-page side strength. Pure and tested.
+- `web/src/lib/achievements.js`: bronze/silver/gold badges from verifiable counts only. Pure and tested.
+- Leaderboard `?split=` (Allies, Axis, Major, Coop, Minor, `n:<Nation>`) swaps Games/W-L-D/Win % to that split.
+  Win-rate sorts list players with enough decided games (10 overall, 3 split) first.
 - Charts use real dates (`components/gameAxis.js`) only once every game in them has a date; until then
   they're spaced by game number. "Inactive" = no game in the last 30 days (`INACTIVE_DAYS` in stats.js).
 - Routing: BrowserRouter with a basename taken from the built script's URL. GitHub Pages deep links go

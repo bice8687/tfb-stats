@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Crown, Flag, Trophy, Users } from "lucide-re
 import { useData } from "../lib/data.jsx";
 import { kindOf, nameKey } from "../lib/stats.js";
 import { recordsSetIn } from "../lib/recap.js";
+import { sideStrength } from "../lib/compare.js";
 import { formatGameDate } from "../lib/discordTime.js";
 import { Card, Empty, FactionTag, GameOutcome, KindTag, PlayerLink, RankBadge, ResultPill } from "../components/ui.jsx";
 
@@ -132,6 +133,38 @@ function RecordsSet({ d, gameId }) {
   );
 }
 
+/** Each side's average pre-game MMR and the MMR it gained or lost, from the replay. */
+function Strength({ d, g }) {
+  const s = sideStrength(d, g);
+  if (!s.Allies.counted && !s.Axis.counted) return null;
+  const a = s.Allies.avgBefore, x = s.Axis.avgBefore;
+  const share = a != null && x != null ? a / (a + x) : 0.5;
+  const missing = s.Allies.missing + s.Axis.missing;
+  const side = (f, v) => (
+    <div className={f === "Allies" ? "" : "text-right"}>
+      <div className={`font-mono text-[10px] uppercase tracking-widest ${f === "Allies" ? "text-allied-ink" : "text-axis-ink"}`}>{f} avg before</div>
+      <div className="font-display text-2xl font-semibold text-ink-100">{v.avgBefore != null ? Math.round(v.avgBefore).toLocaleString("en-US") : "—"}</div>
+      <div className={`font-mono text-xs ${v.net > 0 ? "text-win-ink" : v.net < 0 ? "text-loss-ink" : "text-ink-400"}`}>{v.net > 0 ? "+" : ""}{v.net} MMR in this game</div>
+    </div>
+  );
+  return (
+    <section className="mb-6 rounded-xl border border-ink-700/70 bg-ink-900/80 p-4" aria-label="Side strength">
+      <div className="flex items-end justify-between gap-4">
+        {side("Allies", s.Allies)}
+        <div className="hidden text-center text-[11px] text-ink-500 sm:block">Side strength going in</div>
+        {side("Axis", s.Axis)}
+      </div>
+      <div className="mt-3 flex h-2 gap-[2px] overflow-hidden rounded" aria-hidden>
+        <div className="bg-allied" style={{ width: `${share * 100}%` }} /><div className="flex-1 bg-axis" />
+      </div>
+      <p className="mt-2 text-[11px] text-ink-500">
+        Average Allied MMR of the Allied players and Axis MMR of the Axis players just before this game, and the total change each side took from it.
+        {missing ? ` ${missing} player${missing === 1 ? "" : "s"} without a game-by-game replay ${missing === 1 ? "is" : "are"} left out.` : ""}
+      </p>
+    </section>
+  );
+}
+
 export default function Game() {
   const { id } = useParams();
   const { d } = useData();
@@ -159,7 +192,7 @@ export default function Game() {
         <GameOutcome result={g.result} />
         <span className="font-mono text-xs text-ink-400">{g.date && <time dateTime={g.date}>{formatGameDate(g.date, { time: true })} · </time>}{g.players.length} players · {g.players.filter((r) => kindOf(r) === "Major").length} major mains{g.version && ` · TFB ${g.version}`}{g.ending && ` · Ended: ${g.ending}`}</span>
       </div>
-      <RecordsSet d={d} gameId={g.id} />
+      <Strength d={d} g={g} />
       <div className="grid gap-6 md:grid-cols-2">
         <Side faction="Allies" rows={allies} won={g.result === "Allies"} draw={draw} d={d} game={g.id} />
         <Side faction="Axis" rows={axis} won={g.result === "Axis"} draw={draw} d={d} game={g.id} />
@@ -170,6 +203,7 @@ export default function Game() {
         </p>
       )}
       <p className="mt-4 text-[11px] text-ink-500">Numbers on the right are each player's Allied/Axis MMR change for this game, rebuilt from the sheet's point table.</p>
+      <div className="mt-6"><RecordsSet d={d} gameId={g.id} /></div>
     </>
   );
 }

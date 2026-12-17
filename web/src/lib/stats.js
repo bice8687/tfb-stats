@@ -217,3 +217,26 @@ export function headToHead(d, a, b) {
   }
   return { together, against, games };
 }
+
+// ---- Leaderboard splits -------------------------------------------------------
+
+/** A player's record for one split: "" overall, "Allies"/"Axis", "Major"/"Coop"/"Minor", or "n:<Nation>". */
+export function splitRecord(p, split) {
+  if (!split) return p.record;
+  if (split === "Allies" || split === "Axis") return p.faction[split];
+  if (split in p.kind) return p.kind[split];
+  if (split.startsWith("n:")) {
+    const n = p.nations.get(split.slice(2));
+    return n ? { w: n.w, l: n.l, d: n.d } : blank();
+  }
+  return p.record;
+}
+
+export function splitLabel(split) {
+  if (!split) return "all games";
+  if (split === "Allies" || split === "Axis") return `games as ${split}`;
+  if (split === "Major") return "games as a major main";
+  if (split === "Coop") return "games as a co-op";
+  if (split === "Minor") return "games as a minor";
+  return `games as ${split.slice(2)}`;
+}

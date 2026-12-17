@@ -1,4 +1,7 @@
-import { Skull, Trophy } from "lucide-react";
+import { Award, Skull, Trophy } from "lucide-react";
+import { useEffect, useMemo } from "react";
+import { useLocation } from "react-router-dom";
+import { TIER_NAMES, holders } from "../lib/achievements.js";
 import { useData } from "../lib/data.jsx";
 import { MIN_GAMES_OVERALL, MIN_GAMES_SPLIT, played, rateBoard, winRate } from "../lib/stats.js";
 import { Card, Empty, PageTitle, PlayerLink, RankBadge, WinRate, fmt } from "../components/ui.jsx";
@@ -63,8 +66,39 @@ function NationMasters({ d, worst }) {
   );
 }
 
+const TIER_TEXT = ["text-bronze", "text-silver", "text-gold"];
+
+/** Who holds each achievement: gold holders by name, and counts for every tier. */
+function AchievementBoard({ d }) {
+  const list = useMemo(() => holders(d), [d]);
+  return (
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {list.map((a) => {
+        const gold = a.atTier[2];
+        return (
+          <Card key={a.id} title={a.name}>
+            <p className="mb-2 text-xs text-ink-400">{a.what}. {a.tiers.map((t, i) => <span key={t} className={TIER_TEXT[i]}>{i ? " · " : ""}{TIER_NAMES[i]} {t}</span>)}</p>
+            <div className="mb-3 flex gap-4 font-mono text-xs">
+              {a.atTier.map((h, i) => <span key={i} className={TIER_TEXT[i]}>{h.length} {TIER_NAMES[i].toLowerCase()}</span>)}
+              <span className="ml-auto text-ink-500">of {a.pool}</span>
+            </div>
+            {gold.length ? (
+              <ul className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+                {gold.slice(0, 10).map((g) => <li key={g.p.key} className="flex items-center gap-1"><PlayerLink name={g.p.name} /><span className="font-mono text-[11px] text-gold">{g.value}</span></li>)}
+                {gold.length > 10 && <li className="text-xs text-ink-500">+{gold.length - 10} more</li>}
+              </ul>
+            ) : <p className="text-xs text-ink-500">Nobody has gold yet. Closest: {a.atTier[1][0] ? <><PlayerLink name={a.atTier[1][0].p.name} /> ({a.atTier[1][0].value})</> : a.atTier[0][0] ? <><PlayerLink name={a.atTier[0][0].p.name} /> ({a.atTier[0][0].value})</> : "nobody yet"}.</p>}
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function HallOfFame() {
   const { d } = useData();
+  const { hash } = useLocation();
+  useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView(); }, [hash]);
   const ranked = d.players.filter((p) => p.onSheet);
   const podium = ranked.slice(0, 3);
   const bottom = ranked.slice(-3).reverse();
@@ -90,6 +124,10 @@ export default function HallOfFame() {
         <Board title="Most MVPs" note="From the MMR tab." rows={ranked.filter((p) => p.mvp).sort((a, b) => b.mvp - a.mvp).slice(0, 5).map((p) => ({ p }))} value={(r) => <span className="font-mono text-ink-100">{r.p.mvp}</span>} />
         <NationMasters d={d} worst={false} />
       </div>
+
+      <h2 id="achievements" className="mb-1 flex scroll-mt-28 items-center gap-2 font-display text-xl font-semibold uppercase tracking-[0.14em] text-amber"><Award size={20} />Achievements</h2>
+      <p className="mb-3 text-xs text-ink-400">Bronze, silver and gold, from counts anyone can check on this site. Gold holders are named; open a player's page to see all of theirs.</p>
+      <div className="mb-10"><AchievementBoard d={d} /></div>
 
       <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-semibold uppercase tracking-[0.14em] text-axis-ink"><Skull size={20} />Hall of Shame</h2>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

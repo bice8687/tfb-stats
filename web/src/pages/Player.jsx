@@ -1,6 +1,10 @@
 import { Link, useParams } from "react-router-dom";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { CalendarClock, ChevronLeft, ChevronRight, Flame, GitCompare, LineChart as LineIcon, Map, Shield, Swords } from "lucide-react";
+import { Award, CalendarClock, ChevronLeft, ChevronRight, Flame, GitCompare, LineChart as LineIcon, Map, Medal, Shield, Swords } from "lucide-react";
+import { useMemo } from "react";
+import { personalRecords } from "../lib/compare.js";
+import { achievementsFor, context } from "../lib/achievements.js";
+import { AchievementTile, CopyLink } from "../components/Achievements.jsx";
 import { useData, useNow } from "../lib/data.jsx";
 import { INACTIVE_DAYS, KIND_LABEL, findPlayer, isInactive, lastPlayed, niceDomain, undatedGames, winRate } from "../lib/stats.js";
 import { formatGameDate, relativeTime } from "../lib/discordTime.js";
@@ -65,11 +69,16 @@ function SplitTable({ title, rows }) {
   );
 }
 
+const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
+const Row = ({ label, children }) => <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-400">{label}</dt><dd className="text-right font-mono">{children}</dd></div>;
+const GameRef = ({ id }) => <Link to={`/game/${id}`} className="text-[11px] text-ink-500 hover:text-amber">G{id}</Link>;
+
 export default function Player() {
   const { name } = useParams();
   const { d, raw } = useData();
   const now = useNow();
   const p = findPlayer(d, name);
+  const ach = useMemo(() => (p ? achievementsFor(p, context(d)) : []), [p, d]);
   if (!p) return <Empty>No player called “{name}”. <Link className="text-amber underline" to="/leaderboard">Back to the leaderboard</Link></Empty>;
 
   const ranked = d.players.filter((x) => x.onSheet);
@@ -105,6 +114,7 @@ export default function Player() {
               </span>
             )}
             <Link to={`/head-to-head?a=${encodeURIComponent(p.name)}`} className="flex items-center gap-1 text-ink-300 hover:text-amber"><GitCompare size={13} />Compare</Link>
+            <CopyLink />
             {s.current && <span className={`flex items-center gap-1 ${s.current.type === "Win" ? "text-win-ink" : "text-loss-ink"}`}><Flame size={13} />{s.current.len}-game {s.current.type === "Win" ? "win" : "losing"} streak</span>}
           </div>
         </div>
@@ -123,14 +133,25 @@ export default function Player() {
         <Card title="MMR by game" icon={LineIcon} className="lg:col-span-2">
           {p.timeline ? <MmrChart timeline={p.timeline} rules={raw.rules} d={d} /> : <Empty>No game-by-game chart for this player: the rebuilt values don't match the sheet, so only the sheet totals are shown.</Empty>}
         </Card>
-        <Card title="Streaks" icon={Flame}>
-          <dl className="space-y-3 text-sm">
-            <div className="flex justify-between"><dt className="text-ink-400">Longest win streak</dt><dd className="font-mono text-win-ink">{s.bestWin ? `${s.bestWin.len} (G${s.bestWin.from}–${s.bestWin.to})` : "—"}</dd></div>
-            <div className="flex justify-between"><dt className="text-ink-400">Longest losing streak</dt><dd className="font-mono text-loss-ink">{s.worstLoss ? `${s.worstLoss.len} (G${s.worstLoss.from}–${s.worstLoss.to})` : "—"}</dd></div>
-            <div className="flex justify-between"><dt className="text-ink-400">Current</dt><dd className="font-mono">{s.current ? `${s.current.len} ${s.current.type === "Win" ? "W" : "L"}` : "—"}</dd></div>
-            <div className="flex justify-between"><dt className="text-ink-400">Nations played</dt><dd className="font-mono">{p.nationList.length}</dd></div>
-          </dl>
-          <p className="mt-3 text-[11px] text-ink-500">A draw ends a streak.</p>
+        <Card title="Personal records" icon={Medal}>
+          {(() => {
+            const r = personalRecords(p);
+            return (
+              <dl className="space-y-2.5 text-sm">
+                <Row label="Longest win streak"><span className="text-win-ink">{s.bestWin ? s.bestWin.len : "—"}</span> {s.bestWin && <span className="text-[11px] text-ink-500">G{s.bestWin.from}–{s.bestWin.to}</span>}</Row>
+                <Row label="Longest losing streak"><span className="text-loss-ink">{s.worstLoss ? s.worstLoss.len : "—"}</span> {s.worstLoss && <span className="text-[11px] text-ink-500">G{s.worstLoss.from}–{s.worstLoss.to}</span>}</Row>
+                <Row label="Current streak">{s.current ? `${s.current.len} ${s.current.type === "Win" ? "W" : "L"}` : "—"}</Row>
+                {r.peakAllied && <Row label="Peak Allied MMR"><span className="text-allied-ink">{fmt(r.peakAllied.allied)}</span> <GameRef id={r.peakAllied.game} /></Row>}
+                {r.peakAxis && <Row label="Peak Axis MMR"><span className="text-axis-ink">{fmt(r.peakAxis.axis)}</span> <GameRef id={r.peakAxis.game} /></Row>}
+                {r.bestGame && <Row label="Biggest gain"><span className="text-win-ink">{signed(r.bestGame.delta)}</span> <GameRef id={r.bestGame.game} /></Row>}
+                {r.worstGame && <Row label="Biggest loss"><span className="text-loss-ink">{signed(r.worstGame.delta)}</span> <GameRef id={r.worstGame.game} /></Row>}
+                {r.avg && <Row label="Avg change / game">{signed(Math.round(r.avg.avg * 10) / 10)}</Row>}
+                <Row label="Best nation">{r.bestNation ? <>{r.bestNation.nation} <span className="text-[11px] text-ink-500">{pct(r.bestNation.wr, 0)} of {r.bestNation.decided}</span></> : "—"}</Row>
+                <Row label="Nations played">{p.nationList.length}</Row>
+              </dl>
+            );
+          })()}
+          <p className="mt-3 text-[11px] text-ink-500">A draw ends a streak. Peaks and MMR changes come from the game-by-game replay{p.timeline ? "" : " (not available for this player)"}. Best nation needs 3+ decided games on it.</p>
         </Card>
 
         <Card title="By side and role" icon={Shield}>
@@ -144,6 +165,13 @@ export default function Player() {
           </div>
         </Card>
 
+        <Card title={`Achievements · ${ach.filter((a) => a.tier >= 0).length} of ${ach.length}`} icon={Award} className="lg:col-span-3"
+          action={<Link to="/hall-of-fame#achievements" className="text-xs text-amber hover:underline">Who has what →</Link>}>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            {[...ach].sort((x, y) => y.tier - x.tier).map((a) => <AchievementTile key={a.id} a={a} />)}
+          </div>
+          <p className="mt-3 text-[11px] text-ink-500">Bronze, silver and gold tiers. Each one is a count you can check on this site: games, wins and streaks from Game_Log, awards from the MMR tab, #1 from MMR_History_Log.</p>
+        </Card>
         <Card title="Game history" icon={Swords} className="lg:col-span-3">
           <div className="mb-4"><FormStrip history={p.history} size="lg" /></div>
           <div className="overflow-x-auto scroll-thin">

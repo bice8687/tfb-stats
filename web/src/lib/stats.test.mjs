@@ -75,3 +75,21 @@ test("last played falls back to 'before' the first later dated game", () => {
   assert.equal(isInactive({ game: 1, date: null }, now), false);
   assert.deepEqual(undatedGames(mini), [1]);
 });
+
+import { splitRecord, splitLabel } from "./stats.js";
+
+test("leaderboard splits pick the right record", () => {
+  const p = d.players.find((x) => x.games >= 10);
+  assert.equal(splitRecord(p, ""), p.record);
+  assert.equal(splitRecord(p, "Axis"), p.faction.Axis);
+  assert.equal(splitRecord(p, "Coop"), p.kind.Coop);
+  const [nation, rec] = [...p.nations.entries()][0];
+  assert.deepEqual(splitRecord(p, `n:${nation}`), { w: rec.w, l: rec.l, d: rec.d });
+  assert.deepEqual(splitRecord(p, "n:Atlantis"), { w: 0, l: 0, d: 0 });
+  // The splits add back up to the overall record.
+  const sum = (k) => p.faction.Allies[k] + p.faction.Axis[k];
+  assert.deepEqual({ w: sum("w"), l: sum("l"), d: sum("d") }, p.record);
+  const kinds = (k) => p.kind.Major[k] + p.kind.Coop[k] + p.kind.Minor[k];
+  assert.deepEqual({ w: kinds("w"), l: kinds("l"), d: kinds("d") }, p.record);
+  assert.equal(splitLabel("n:USA"), "games as USA");
+});

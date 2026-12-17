@@ -1,10 +1,11 @@
 import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, Handshake, Swords, Users } from "lucide-react";
+import { ArrowLeftRight, Flag, Handshake, Scale, Swords, Users } from "lucide-react";
 import { useData } from "../lib/data.jsx";
-import { findPlayer, headToHead, nameKey, played, winRate } from "../lib/stats.js";
+import { MIN_GAMES_OVERALL, MIN_GAMES_SPLIT, findPlayer, headToHead, nameKey, played, winRate } from "../lib/stats.js";
+import { compareRows, nationRows } from "../lib/compare.js";
 import { formatGameDate } from "../lib/discordTime.js";
-import { Card, Empty, FactionTag, PageTitle, PlayerLink, RankBadge, Record, ResultPill, WinRate, pct } from "../components/ui.jsx";
+import { Card, Empty, FactionTag, PageTitle, PlayerLink, RankBadge, Record, ResultPill, WinRate, fmt, pct } from "../components/ui.jsx";
 
 function Picker({ id, label, value, onChange, names }) {
   return (
@@ -67,6 +68,96 @@ function Summary({ title, icon, rec, children }) {
   );
 }
 
+/** One side's value in the comparison table. */
+function Value({ row, side }) {
+  const v = row[side];
+  const win = row.better === side;
+  const cls = `font-mono tabular-nums ${win ? "font-semibold text-amber" : "text-ink-200"}`;
+  const mark = win ? <span className="sr-only"> (better)</span> : null;
+  if (row.kind === "rate") {
+    if (!v || v.value == null) return <span className="font-mono text-ink-600">—</span>;
+    const low = v.n < v.min;
+    return (
+      <span className={low ? "font-mono tabular-nums text-ink-500" : cls} title={low ? `Only ${v.n} decided game${v.n === 1 ? "" : "s"}: below the ${v.min}-game minimum, so not compared` : `${v.n} decided games`}>
+        {pct(v.value, 0)}<span className="ml-1 text-[10px] text-ink-500">({v.n})</span>{mark}
+      </span>
+    );
+  }
+  if (row.kind === "avg") {
+    if (!v) return <span className="font-mono text-ink-600">—</span>;
+    return <span className={cls} title={`Average over ${v.n} replayed games`}>{v.value > 0 ? "+" : ""}{v.value.toFixed(1)}<span className="ml-1 text-[10px] text-ink-500">({v.n})</span>{mark}</span>;
+  }
+  if (row.key === "record") return <Record rec={v} />;
+  if (v == null) return <span className="font-mono text-ink-600">—</span>;
+  if (row.key === "rank") return <span className={cls}>#{v}{mark}</span>;
+  if (row.key === "pen") return <span className={cls}>{v ? `-${v}` : 0}{mark}</span>;
+  return <span className={cls}>{fmt(v)}{mark}</span>;
+}
+
+function CompareTable({ a, b }) {
+  const rows = useMemo(() => compareRows(a, b), [a, b]);
+  const groups = [...new Set(rows.map((r) => r.group))];
+  return (
+    <Card title="Side by side" icon={Scale} bodyClass="p-0">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-ink-700/60 text-[11px] uppercase tracking-wider text-ink-400">
+            <th className="w-[34%] px-3 py-2 text-right font-semibold"><span className="block truncate normal-case tracking-normal text-sm text-ink-100">{a.name}</span></th>
+            <th className="px-2 py-2 text-center font-semibold" />
+            <th className="w-[34%] px-3 py-2 text-left font-semibold"><span className="block truncate normal-case tracking-normal text-sm text-ink-100">{b.name}</span></th>
+          </tr>
+        </thead>
+        {groups.map((g) => (
+          <tbody key={g}>
+            <tr><th colSpan={3} className="bg-ink-850/60 px-3 py-1.5 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-ink-500">{g}</th></tr>
+            {rows.filter((r) => r.group === g).map((r) => (
+              <tr key={r.key} className="border-t border-ink-800/80">
+                <td className="px-3 py-1.5 text-right"><Value row={r} side="a" /></td>
+                <td className="px-2 py-1.5 text-center text-xs text-ink-400">{r.label}</td>
+                <td className="px-3 py-1.5 text-left"><Value row={r} side="b" /></td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
+      </table>
+      <p className="border-t border-ink-700/60 px-4 py-3 text-[11px] text-ink-500">
+        <span className="font-semibold text-amber">Amber</span> marks the better value in each row. Win rates are W/(W+L), sample in brackets, and are only
+        compared when both players have {MIN_GAMES_OVERALL}+ decided games overall or {MIN_GAMES_SPLIT}+ for one side, role or nation (grey = too few).
+        Avg MMR change is each game's Allied/Axis change from the sheet's point table. Rank, MMR and awards come from the MMR tab.
+      </p>
+    </Card>
+  );
+}
+
+function NationTable({ a, b }) {
+  const rows = useMemo(() => nationRows(a, b), [a, b]);
+  return (
+    <Card title="By nation" icon={Flag} bodyClass="p-0">
+      <div className="max-h-96 overflow-y-auto scroll-thin">
+        <table className="w-full text-sm">
+          <thead className="sticky top-0 bg-ink-900">
+            <tr className="border-b border-ink-700/60 text-[11px] uppercase tracking-wider text-ink-400">
+              <th className="px-3 py-2 text-right font-semibold"><span className="block truncate normal-case tracking-normal">{a.name}</span></th>
+              <th className="px-2 py-2 text-center font-semibold">Nation</th>
+              <th className="px-3 py-2 text-left font-semibold"><span className="block truncate normal-case tracking-normal">{b.name}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.nation} className="border-t border-ink-800/80">
+                <td className="px-3 py-1.5 text-right">{played(r.a.rec) ? <><span className="mr-2"><Record rec={r.a.rec} /></span><Value row={r} side="a" /></> : <span className="text-ink-600">—</span>}</td>
+                <td className="px-2 py-1.5 text-center text-xs"><span className="inline-flex items-center gap-1.5"><span className={`h-2 w-2 rounded-sm ${r.faction === "Allies" ? "bg-allied" : "bg-axis"}`} />{r.nation}</span></td>
+                <td className="px-3 py-1.5 text-left">{played(r.b.rec) ? <><Value row={r} side="b" /><span className="ml-2"><Record rec={r.b.rec} /></span></> : <span className="text-ink-600">—</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="border-t border-ink-700/60 px-4 py-3 text-[11px] text-ink-500">Every nation either has played. Compared only when both have {MIN_GAMES_SPLIT}+ decided games on it.</p>
+    </Card>
+  );
+}
+
 export default function HeadToHead() {
   const { d } = useData();
   const [params, setParams] = useSearchParams();
@@ -87,7 +178,7 @@ export default function HeadToHead() {
 
   return (
     <>
-      <PageTitle kicker="Compare two players" title="Head-to-head" />
+      <PageTitle kicker="Side by side and head-to-head" title="Compare players" />
       <Card className="mb-6">
         <div className="flex flex-wrap items-end gap-3">
           <Picker id="h2h-a" label="Player A" value={aName} onChange={(v) => set({ a: v })} names={names} />
@@ -101,7 +192,7 @@ export default function HeadToHead() {
         {bName && !b && <p className="mt-2 text-xs text-amber">No player called “{bName}”.</p>}
       </Card>
 
-      {!a && !b && <Empty>Pick two players to see how they do together and against each other.</Empty>}
+      {!a && !b && <Empty>Pick two players to compare their standings, records, nations and awards side by side, and see how they do together and against each other.</Empty>}
       {a && !b && <Partners d={d} p={a} onPick={(n) => set({ b: n })} />}
       {!a && b && <Partners d={d} p={b} onPick={(n) => set({ a: n })} />}
       {a && b && a.key === b.key && <Empty>That's the same player twice. Pick someone else for player B.</Empty>}
@@ -114,6 +205,12 @@ export default function HeadToHead() {
             <div className="flex items-center gap-2"><RankBadge rank={b.rank} /><PlayerLink name={b.name} className="font-display text-2xl" /></div>
           </div>
 
+          <div className="mb-6 grid gap-6 lg:grid-cols-2">
+            <CompareTable a={a} b={b} />
+            <NationTable a={a} b={b} />
+          </div>
+
+          <h2 className="mb-3 font-display text-xl font-semibold uppercase tracking-[0.12em] text-ink-100">Head-to-head</h2>
           {h.games.length === 0 ? (
             <Empty>{a.name} and {b.name} haven't played in the same game yet.</Empty>
           ) : (

@@ -19,7 +19,7 @@ const NAV = [
   { to: "/games", label: "Matches", icon: Swords },
   { to: "/hall-of-fame", label: "Hall of Fame", icon: Trophy },
   { to: "/records", label: "Records", icon: Medal },
-  { to: "/head-to-head", label: "Head-to-head", icon: GitCompare },
+  { to: "/head-to-head", label: "Compare", icon: GitCompare },
 ];
 
 function ScrollToTop() {
@@ -64,11 +64,11 @@ export default function App() {
               <span className="block font-mono text-[10px] uppercase tracking-[0.22em] text-ink-400">Relaxed Server · {raw?.season || "Season 1"}</span>
             </span>
           </NavLink>
-          <nav className="order-3 -mx-1 flex w-full gap-1 overflow-x-auto scroll-thin sm:order-none sm:w-auto" aria-label="Main">
+          <nav className="order-3 grid w-full grid-cols-3 gap-1 sm:order-none sm:flex sm:w-auto sm:flex-wrap" aria-label="Main">
             {NAV.map(({ to, label, icon: Icon, end }) => (
               <NavLink key={to} to={to} end={end}
-                className={({ isActive }) => `flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition ${isActive ? "bg-ink-800 text-ink-100" : "text-ink-400 hover:bg-ink-850 hover:text-ink-200"}`}>
-                <Icon size={15} aria-hidden /> {label}
+                className={({ isActive }) => `flex min-w-0 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium transition sm:justify-start sm:px-3 ${isActive ? "bg-ink-800 text-ink-100" : "text-ink-400 hover:bg-ink-850 hover:text-ink-200"}`}>
+                <Icon size={15} className="hidden shrink-0 sm:inline" aria-hidden /> <span className="truncate">{label}</span>
               </NavLink>
             ))}
           </nav>
