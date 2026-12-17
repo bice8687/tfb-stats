@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { useData } from "../lib/data.jsx";
 import { Card, GameOutcome, PageTitle, Segmented } from "../components/ui.jsx";
+import { formatGameDate } from "../lib/discordTime.js";
 
 const mains = (g, faction) => g.players.filter((r) => r.faction === faction && r.power === "Major" && r.role === "Main");
 
@@ -22,7 +23,7 @@ export default function Games() {
           <table className="w-full min-w-[760px] text-sm">
             <thead>
               <tr className="border-b border-ink-700/60 text-[11px] uppercase tracking-wider text-ink-400">
-                <th className="px-4 py-2.5 text-left">Game</th><th className="px-4 py-2.5 text-left">Result</th>
+                <th className="px-4 py-2.5 text-left">Game</th><th className="px-4 py-2.5 text-left">Date</th><th className="px-4 py-2.5 text-left">Result</th>
                 <th className="px-4 py-2.5 text-left">Allied majors</th><th className="px-4 py-2.5 text-left">Axis majors</th>
                 <th className="px-4 py-2.5 text-right">Players</th>
               </tr>
@@ -31,6 +32,7 @@ export default function Games() {
               {list.map((g) => (
                 <tr key={g.id} className="border-b border-ink-800/80 hover:bg-ink-850/70">
                   <td className="px-4 py-2.5"><Link to={`/game/${g.id}`} className="font-display text-lg font-semibold text-ink-100 hover:text-amber">#{g.id}</Link></td>
+                  <td className="whitespace-nowrap px-4 py-2.5 text-xs text-ink-300" title={formatGameDate(g.date, { time: true })}>{formatGameDate(g.date) || <span className="text-ink-600">—</span>}</td>
                   <td className="px-4 py-2.5"><GameOutcome result={g.result} /></td>
                   {["Allies", "Axis"].map((f) => (
                     <td key={f} className="px-4 py-2.5 text-xs text-ink-300">

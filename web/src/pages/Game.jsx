@@ -2,6 +2,7 @@ import { Link, useParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Users } from "lucide-react";
 import { useData } from "../lib/data.jsx";
 import { kindOf, nameKey } from "../lib/stats.js";
+import { formatGameDate } from "../lib/discordTime.js";
 import { Card, Empty, GameOutcome, KindTag, PlayerLink, RankBadge, ResultPill } from "../components/ui.jsx";
 
 /** Groups one side's rows by nation: the Main first, co-ops under it. */
@@ -99,7 +100,7 @@ export default function Game() {
       <div className="mb-6 flex flex-wrap items-center gap-4">
         <h1 className="font-display text-4xl font-semibold uppercase tracking-wide text-ink-100">Game {g.id}</h1>
         <GameOutcome result={g.result} />
-        <span className="font-mono text-xs text-ink-400">{g.players.length} players · {g.players.filter((r) => kindOf(r) === "Major").length} major mains</span>
+        <span className="font-mono text-xs text-ink-400">{g.date && <time dateTime={g.date}>{formatGameDate(g.date, { time: true })} · </time>}{g.players.length} players · {g.players.filter((r) => kindOf(r) === "Major").length} major mains</span>
       </div>
       <div className="grid gap-6 md:grid-cols-2">
         <Side faction="Allies" rows={allies} won={g.result === "Allies"} draw={draw} d={d} game={g.id} />

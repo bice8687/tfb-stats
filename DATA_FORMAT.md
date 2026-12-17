@@ -33,6 +33,7 @@ publish if anything that looks like one gets into the file.
 
   "games": [                                     // Game_Log, one entry per game
     { "id": 1, "result": "Axis",                 // "Allies" | "Axis" | "Draw"
+      "date": "2026-05-02T19:00:00Z",            // from the Game_Dates tab (UTC), null if unknown
       "players": [
         { "name": "Volgar", "nation": "Germany", "faction": "Axis",
           "power": "Major", "role": "Main", "result": "Win" }   // role "Main" | "Co-Op"

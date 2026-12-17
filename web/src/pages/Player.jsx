@@ -3,6 +3,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { ChevronLeft, ChevronRight, Flame, LineChart as LineIcon, Map, Shield, Swords } from "lucide-react";
 import { useData } from "../lib/data.jsx";
 import { KIND_LABEL, findPlayer, niceDomain, winRate } from "../lib/stats.js";
+import { formatGameDate } from "../lib/discordTime.js";
 import { Card, ChartTip, Empty, FactionTag, FormStrip, KindTag, PageTitle, RankBadge, Record, ResultPill, Stat, WinRate, fmt, pct, playerPath } from "../components/ui.jsx";
 
 const ALLIED = "#338ced", AXIS = "#eb6263";
@@ -138,7 +139,10 @@ export default function Player() {
                   const t = p.timeline?.find((x) => x.game === h.game && !x.dnf);
                   return (
                     <tr key={h.game} className="border-t border-ink-800 hover:bg-ink-850/60">
-                      <td className="py-1.5"><Link to={`/game/${h.game}`} className="font-mono text-ink-100 hover:text-amber">#{h.game}</Link></td>
+                      <td className="py-1.5">
+                        <Link to={`/game/${h.game}`} className="font-mono text-ink-100 hover:text-amber">#{h.game}</Link>
+                        {d.gameById.get(h.game)?.date && <span className="ml-2 whitespace-nowrap text-[11px] text-ink-500">{formatGameDate(d.gameById.get(h.game).date)}</span>}
+                      </td>
                       <td className="py-1.5">{h.nation}</td>
                       <td className="py-1.5"><FactionTag faction={h.faction} /></td>
                       <td className="py-1.5"><KindTag kind={h.kind} /></td>

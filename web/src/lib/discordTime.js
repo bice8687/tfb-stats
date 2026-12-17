@@ -45,3 +45,11 @@ export function splitTimeTags(text) {
   if (last < String(text || "").length) out.push(String(text).slice(last));
   return out;
 }
+
+/** A game's date for tables: "Dec 4, 2026" in the reader's locale and time zone; "" if unknown. */
+export function formatGameDate(iso, { time = false, locale, timeZone } = {}) {
+  const ms = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(ms)) return "";
+  const opts = time ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" };
+  return new Intl.DateTimeFormat(locale, { ...opts, timeZone }).format(new Date(ms));
+}

@@ -25,3 +25,11 @@ test("relative times", () => {
   assert.equal(relativeTime(now - 3 * 86400e3, now, "en"), "3 days ago");
   assert.equal(formatTimeTag(T, "R", { now: now - 30 * 60e3, locale: "en" }), "in 30 minutes");
 });
+
+test("game dates", async () => {
+  const { formatGameDate } = await import("./discordTime.js");
+  assert.equal(formatGameDate("2026-12-04T16:45:00Z", opts), "Dec 4, 2026");
+  assert.equal(formatGameDate("2026-12-04T16:45:00Z", { ...opts, time: true }), "Dec 4, 2026, 11:45 AM");
+  assert.equal(formatGameDate(null), "");
+  assert.equal(formatGameDate("garbage"), "");
+});

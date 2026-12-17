@@ -6,6 +6,7 @@ import { useData } from "../lib/data.jsx";
 import { MIN_GAMES_SPLIT, histogram, nameKey, niceDomain, played, winRate } from "../lib/stats.js";
 import { Card, ChartTip, GameOutcome, PageTitle, PlayerLink, RankBadge, Stat, WinRate, fmt, pct } from "../components/ui.jsx";
 import NextGame from "../components/NextGame.jsx";
+import { formatGameDate } from "../lib/discordTime.js";
 
 // Validated categorical order (dark surface). Holders get a slot in order of their
 // first time at #1, so a colour never moves when new games arrive.
@@ -175,6 +176,7 @@ export default function Dashboard({ onRules }) {
               <li key={g.id} className="flex items-center gap-3 py-2 text-sm">
                 <Link to={`/game/${g.id}`} className="w-12 font-display text-base font-semibold text-ink-100 hover:text-amber">#{g.id}</Link>
                 <GameOutcome result={g.result} />
+                {g.date && <span className="text-xs text-ink-500">{formatGameDate(g.date)}</span>}
                 <span className="ml-auto flex items-center gap-1 text-xs text-ink-400"><Swords size={12} />{g.players.length} players</span>
               </li>
             ))}
