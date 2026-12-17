@@ -1,5 +1,6 @@
-import { CalendarClock, Users } from "lucide-react";
+import { CalendarClock, Clock, Users } from "lucide-react";
 import { ago, useData, useNow } from "../lib/data.jsx";
+import { formatTimeTag, relativeTime, splitTimeTags } from "../lib/discordTime.js";
 import { nameKey } from "../lib/stats.js";
 import { Card, KindTag, PlayerLink, RankBadge } from "./ui.jsx";
 
@@ -76,6 +77,34 @@ function Side({ side, rows, open, d }) {
   );
 }
 
+/** A title with Discord time tags shown in the reader's own time zone, as Discord does. */
+function TitleText({ text, now }) {
+  return splitTimeTags(text).map((part, i) =>
+    typeof part === "string" ? <span key={i}>{part}</span> : (
+      <time key={i} dateTime={new Date(part.unix * 1000).toISOString()} title={formatTimeTag(part.unix, "F")}
+        className="rounded bg-ink-800 px-1 text-amber">
+        {formatTimeTag(part.unix, part.style, { now })}
+      </time>
+    ));
+}
+
+function StartsAt({ iso, now, short }) {
+  const ms = new Date(iso).getTime();
+  if (!Number.isFinite(ms)) return null;
+  const started = ms <= now;
+  return (
+    <p className="mb-3 flex flex-wrap items-center gap-x-2 text-sm text-ink-300">
+      <Clock size={14} className="text-amber" aria-hidden />
+      {short ? (
+        <span>{started ? "Started" : "Starts"} <time dateTime={iso} className="font-semibold text-ink-100">{relativeTime(ms, now)}</time></span>
+      ) : (
+        <span>{started ? "Started" : "Starts"} <time dateTime={iso} className="font-semibold text-ink-100">{formatTimeTag(ms / 1000, "F")}</time></span>
+      )}
+      <span className="font-mono text-xs text-ink-400">{short ? "· times shown in your time zone" : `(${relativeTime(ms, now)}, your time)`}</span>
+    </p>
+  );
+}
+
 export default function NextGame() {
   const { d, upcoming: u } = useData();
   const now = useNow();
@@ -88,7 +117,8 @@ export default function NextGame() {
       className="mb-6 ring-1 ring-amber/30"
       action={<span className="font-mono text-[11px] text-ink-400" title={new Date(changed).toLocaleString()}>Lineup updated {ago(changed, now)}</span>}
     >
-      {u.title && <p className="mb-3 font-display text-xl font-semibold tracking-wide text-ink-100">{u.title}</p>}
+      {u.title && <p className="mb-1 font-display text-xl font-semibold tracking-wide text-ink-100"><TitleText text={u.title} now={now} /></p>}
+      {u.starts_at ? <StartsAt iso={u.starts_at} now={now} short={splitTimeTags(u.title).some((p) => typeof p !== "string")} /> : u.title && <div className="mb-3" />}
       <div className="grid gap-4 md:grid-cols-2">
         {["Allies", "Axis"].map((s) => <Side key={s} side={s} rows={u.sides[s] || []} open={u.open_majors?.[s] || []} d={d} />)}
       </div>

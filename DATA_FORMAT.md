@@ -73,7 +73,10 @@ blocks a publish. The site hides the card when the file is missing or `active` i
   "schema": 1,
   "active": true,                          // false after the game is logged, /upcoming clear, or the message is deleted
   "generated_at": "2026-12-17T03:30:00Z",
-  "title": "TFB Game 34 · Saturday 8pm EST", // first line of the message if it isn't a nation line; "" otherwise
+  "title": "TFB Game on [<t:1765584000:F>]", // first line of the message if it isn't a nation line; "" otherwise.
+                                           // Discord time tags <t:UNIX:STYLE> are kept; the site shows them in
+                                           // the reader's time zone, like Discord does
+  "starts_at": "2025-12-13T00:00:00Z",     // the message's first time tag (the game's start), or null
   "posted_at": "2026-12-17T03:00:00Z",     // when the lineup message was posted / last edited (UTC)
   "edited_at": "2026-12-17T03:28:00Z",     // null if never edited
   "players": 25,
