@@ -4,6 +4,7 @@ import { ago, useData, useNow } from "../lib/data.jsx";
 import { formatTimeTag, relativeTime, splitTimeTags } from "../lib/discordTime.js";
 import { recordsAtStake } from "../lib/stakes.js";
 import { nameKey } from "../lib/stats.js";
+import Scouting from "./Scouting.jsx";
 import { Card, FactionTag, KindTag, PlayerLink, RankBadge } from "./ui.jsx";
 
 /** One player on the upcoming roster: linked with their rank if they're on the sheet. */
@@ -197,6 +198,7 @@ export default function NextGame() {
       <div className="grid gap-4 md:grid-cols-2">
         {["Allies", "Axis"].map((s) => <Side key={s} side={s} rows={u.sides[s] || []} open={u.open_majors?.[s] || []} d={d} />)}
       </div>
+      <Scouting d={d} u={u} />
       <AtStake d={d} u={u} />
       {u.unknown_nations?.length > 0 && (
         <p className="mt-3 text-xs text-amber">Left out (not a nation the bot knows): {u.unknown_nations.join(", ")}</p>

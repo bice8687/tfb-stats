@@ -114,7 +114,7 @@ function Nations({ nations }) {
 }
 
 export default function Dashboard({ onRules }) {
-  const { d, raw } = useData();
+  const { d, raw, season } = useData();
   const { Allies, Axis } = d.factionTotals;
   const ranked = d.players.filter((p) => p.onSheet);
   const top = ranked[0];
@@ -136,7 +136,7 @@ export default function Dashboard({ onRules }) {
         <Stat label="Allied wins" value={Allies.w} accent="text-allied-ink" sub={`${pct(winRate(Allies))} of ${decided} decided`} />
         <Stat label="Axis wins" value={Axis.w} accent="text-axis-ink" sub={`${pct(winRate(Axis))} of ${decided} decided`} />
         <Stat label="Draws" value={Allies.d} accent="text-draw-ink" />
-        <Stat label="Current #1" value={top ? <Link to={`/player/${encodeURIComponent(top.name)}`} className="hover:text-amber">{top.name}</Link> : "—"} accent="text-gold" sub={top ? `${fmt(top.total_mmr)} MMR` : ""} />
+        <Stat label={season ? "Champion" : "Current #1"} value={top ? <Link to={`/player/${encodeURIComponent(top.name)}`} className="hover:text-amber">{top.name}</Link> : "—"} accent="text-gold" sub={top ? `${fmt(top.total_mmr)} MMR` : ""} />
       </div>
 
       <div className="mb-6">

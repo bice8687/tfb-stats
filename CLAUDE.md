@@ -6,7 +6,7 @@ from `main` / `docs/` at https://bice8687.github.io/tfb-stats/. Owner: bice8687.
 ## Layout
 - `web/`: source. `npm install`, `npm run dev`, `npm test` (stats tests), `npm run build:pages`.
 - `docs/`: the BUILT site that Pages serves. `docs/data/season.json` is written by the Discord bot
-  (separate private repo `tfb-stats-bot`), not by hand. `build:pages` keeps the live data file. A
+  (separate private repo `tfb-stats-bot`), not by hand. `build:pages` keeps everything in `docs/data`. A
   plain `vite build --outDir ../docs` would wipe it.
 - `bot/`: an old mirror of the bot's export code. The bot's real home is the `tfb-stats-bot` repo.
 - `README.md` covers the setup. `DATA_FORMAT.md` documents `season.json` and `upcoming.json`.
@@ -25,6 +25,14 @@ from `main` / `docs/` at https://bice8687.github.io/tfb-stats/. Owner: bice8687.
 - `web/src/lib/compare.js`: the Compare page's side-by-side rows (a row is marked "better" only when both
   players meet the sample minimum), per-nation rows, personal records and game-page side strength. Pure and tested.
 - `web/src/lib/achievements.js`: bronze/silver/gold badges from verifiable counts only. Pure and tested.
+- `web/src/lib/seasons.js`: finished seasons. The bot's `/archive_season` writes `docs/data/seasons/<id>.json` and
+  `index.json`; never edit or overwrite them. `/season/<id>/…` is the whole site on that file: `main.jsx` moves the
+  router's basename there, so use router links everywhere (a plain `<a href={BASE}>` leaves the season).
+  `useData().season` is the id, or null on the live season. `/seasons` lists them.
+- `web/src/lib/nations.js` (`/nations`, `/nation/:name`): most nations are in every game, so a nation's record repeats
+  its side's. Lead with the players and say so; don't present it as nation strength.
+- `web/src/lib/teammates.js`: a whole side shares each result, so duos are always shown against their side's usual win rate.
+- `web/src/lib/preview.js` (Next game's Scouting report) and `career.js` (profile timeline). `insights.test.mjs` tests all five.
 - Leaderboard `?split=` (Allies, Axis, Major, Coop, Minor, `n:<Nation>`) swaps Games/W-L-D/Win % to that split.
   Win-rate sorts list players with enough decided games (10 overall, 3 split) first.
 - Charts use real dates (`components/gameAxis.js`) only once every game in them has a date; until then

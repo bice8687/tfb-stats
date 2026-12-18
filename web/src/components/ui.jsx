@@ -9,7 +9,7 @@ export const playerPath = (name) => `/player/${encodeURIComponent(name)}`;
 
 export function Card({ title, icon: Icon, action, children, className = "", bodyClass = "p-4" }) {
   return (
-    <section className={`rounded-xl border border-ink-700/70 bg-ink-900/80 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] ${className}`}>
+    <section className={`min-w-0 rounded-xl border border-ink-700/70 bg-ink-900/80 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] ${className}`}>
       {title && (
         <header className="flex items-center justify-between gap-3 border-b border-ink-700/60 px-4 py-3">
           <h2 className="flex items-center gap-2 font-display text-sm font-semibold uppercase tracking-[0.14em] text-ink-200">
@@ -142,6 +142,15 @@ export function Stat({ label, value, sub, accent = "text-ink-100" }) {
 
 export function PlayerLink({ name, className = "" }) {
   return <Link to={playerPath(name)} className={`font-medium text-ink-100 hover:text-amber hover:underline underline-offset-2 ${className}`}>{name}</Link>;
+}
+
+export const nationPath = (nation) => `/nation/${encodeURIComponent(nation)}`;
+export function NationLink({ nation, faction, dot = true, className = "" }) {
+  return (
+    <Link to={nationPath(nation)} className={`inline-flex items-center gap-2 hover:text-amber hover:underline underline-offset-2 ${className}`}>
+      {dot && <span className={`h-2 w-2 shrink-0 rounded-sm ${faction === "Allies" ? "bg-allied" : "bg-axis"}`} aria-hidden />}{nation}
+    </Link>
+  );
 }
 
 export function Segmented({ options, value, onChange, label }) {

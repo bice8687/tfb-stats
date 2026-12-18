@@ -5,11 +5,12 @@ import { useMemo } from "react";
 import { personalRecords } from "../lib/compare.js";
 import { achievementsFor, context } from "../lib/achievements.js";
 import { AchievementTile, CopyLink } from "../components/Achievements.jsx";
+import { CareerCard, TeammatesCard } from "../components/Teammates.jsx";
 import { useData, useNow } from "../lib/data.jsx";
 import { INACTIVE_DAYS, KIND_LABEL, findPlayer, isInactive, lastPlayed, niceDomain, undatedGames, winRate } from "../lib/stats.js";
 import { formatGameDate, relativeTime } from "../lib/discordTime.js";
 import { gameAxis, withDates } from "../components/gameAxis.js";
-import { Card, ChartTip, Empty, FactionTag, FormStrip, KindTag, PageTitle, RankBadge, Record, ResultPill, Stat, WinRate, fmt, pct, playerPath } from "../components/ui.jsx";
+import { Card, ChartTip, Empty, FactionTag, FormStrip, KindTag, NationLink, PageTitle, RankBadge, Record, ResultPill, Stat, WinRate, fmt, pct, playerPath } from "../components/ui.jsx";
 
 const ALLIED = "#338ced", AXIS = "#eb6263";
 
@@ -75,7 +76,7 @@ const GameRef = ({ id }) => <Link to={`/game/${id}`} className="text-[11px] text
 
 export default function Player() {
   const { name } = useParams();
-  const { d, raw } = useData();
+  const { d, raw, season } = useData();
   const now = useNow();
   const p = findPlayer(d, name);
   const ach = useMemo(() => (p ? achievementsFor(p, context(d)) : []), [p, d]);
@@ -86,7 +87,7 @@ export default function Player() {
   const prev = i > 0 ? ranked[i - 1] : null, next = i >= 0 && i < ranked.length - 1 ? ranked[i + 1] : null;
   const s = p.streaks;
   const lp = lastPlayed(d, p);
-  const inactive = isInactive(lp, now);
+  const inactive = !season && isInactive(lp, now); // in a finished season nobody is playing
   const lean = p.faction.Allies.w + p.faction.Allies.l + p.faction.Allies.d >= p.faction.Axis.w + p.faction.Axis.l + p.faction.Axis.d ? "Allies" : "Axis";
 
   return (
@@ -161,9 +162,12 @@ export default function Player() {
         </Card>
         <Card title="Nations" icon={Map} className="lg:col-span-2">
           <div className="max-h-80 overflow-y-auto scroll-thin pr-1">
-            <SplitTable title="Nation" rows={p.nationList.map((n) => ({ key: n.nation, label: <span className="flex items-center gap-2"><span className={`h-2 w-2 rounded-sm ${n.faction === "Allies" ? "bg-allied" : "bg-axis"}`} />{n.nation}</span>, rec: n }))} />
+            <SplitTable title="Nation" rows={p.nationList.map((n) => ({ key: n.nation, label: <NationLink nation={n.nation} faction={n.faction} />, rec: n }))} />
           </div>
         </Card>
+
+        <CareerCard d={d} p={p} />
+        <TeammatesCard d={d} p={p} className="lg:col-span-2" />
 
         <Card title={`Achievements · ${ach.filter((a) => a.tier >= 0).length} of ${ach.length}`} icon={Award} className="lg:col-span-3"
           action={<Link to="/hall-of-fame#achievements" className="text-xs text-amber hover:underline">Who has what →</Link>}>
@@ -186,7 +190,7 @@ export default function Player() {
                         <Link to={`/game/${h.game}`} className="font-mono text-ink-100 hover:text-amber">#{h.game}</Link>
                         {d.gameById.get(h.game)?.date && <span className="ml-2 whitespace-nowrap text-[11px] text-ink-500">{formatGameDate(d.gameById.get(h.game).date)}</span>}
                       </td>
-                      <td className="py-1.5">{h.nation}</td>
+                      <td className="py-1.5"><NationLink nation={h.nation} dot={false} /></td>
                       <td className="py-1.5"><FactionTag faction={h.faction} /></td>
                       <td className="py-1.5"><KindTag kind={h.kind} /></td>
                       <td className="py-1.5"><ResultPill result={h.result} /></td>

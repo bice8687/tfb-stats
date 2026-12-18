@@ -1,6 +1,7 @@
-import { Award, Skull, Trophy } from "lucide-react";
+import { Award, Handshake, Skull, Trophy } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useLocation } from "react-router-dom";
+import { DuoBoards } from "../components/Teammates.jsx";
 import { TIER_NAMES, holders } from "../lib/achievements.js";
 import { useData } from "../lib/data.jsx";
 import { MIN_GAMES_OVERALL, MIN_GAMES_SPLIT, played, rateBoard, winRate } from "../lib/stats.js";
@@ -128,6 +129,9 @@ export default function HallOfFame() {
       <h2 id="achievements" className="mb-1 flex scroll-mt-28 items-center gap-2 font-display text-xl font-semibold uppercase tracking-[0.14em] text-amber"><Award size={20} />Achievements</h2>
       <p className="mb-3 text-xs text-ink-400">Bronze, silver and gold, from counts anyone can check on this site. Gold holders are named; open a player's page to see all of theirs.</p>
       <div className="mb-10"><AchievementBoard d={d} /></div>
+
+      <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-semibold uppercase tracking-[0.14em] text-amber"><Handshake size={20} />Duos</h2>
+      <div className="mb-10"><DuoBoards d={d} /></div>
 
       <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-semibold uppercase tracking-[0.14em] text-axis-ink"><Skull size={20} />Hall of Shame</h2>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

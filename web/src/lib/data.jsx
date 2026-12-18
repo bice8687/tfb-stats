@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { seasonRows, seasonSummary } from "./seasons.js";
 import { derive } from "./stats.js";
 
 export const POLL_MS = 60_000;
@@ -9,11 +10,13 @@ export const BASE = import.meta.env.DEV ? "/" : new URL(/* @vite-ignore */ "../"
 export const DATA_URL = (import.meta.env.VITE_DATA_URL || `${BASE}data/season.json`);
 // The next game's roster, published by the bot's /upcoming command (see DATA_FORMAT.md).
 export const UPCOMING_URL = (import.meta.env.VITE_UPCOMING_URL || `${BASE}data/upcoming.json`);
+export const SEASONS_URL = `${BASE}data/seasons/`;
 const bust = (url) => `${url}${url.includes("?") ? "&" : "?"}t=${Date.now()}`;
 
 const DataCtx = createContext(null);
 
-export function DataProvider({ children }) {
+/** season: an archived season's id (its data never changes), or null for the live season. */
+export function DataProvider({ season = null, children }) {
   const [raw, setRaw] = useState(null);
   const [error, setError] = useState(null);
   const [checkedAt, setCheckedAt] = useState(null);
@@ -24,6 +27,7 @@ export function DataProvider({ children }) {
 
   // Optional file: missing (404) or unreadable just means no "Next game" card.
   const loadUpcoming = useCallback(async () => {
+    if (season) return;
     try {
       const res = await fetch(bust(UPCOMING_URL), { cache: "no-store" });
       if (res.status === 404) { upcomingStamp.current = null; setUpcoming(null); return; }
@@ -33,12 +37,12 @@ export function DataProvider({ children }) {
       upcomingStamp.current = json.generated_at;
       setUpcoming(json.active && json.sides ? json : null);
     } catch { /* keep what we have */ }
-  }, []);
+  }, [season]);
 
   const load = useCallback(async () => {
     loadUpcoming();
     try {
-      const res = await fetch(bust(DATA_URL), { cache: "no-store" });
+      const res = await fetch(bust(season ? `${SEASONS_URL}${season}.json` : DATA_URL), { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       if (!json || !Array.isArray(json.games) || !Array.isArray(json.players)) throw new Error("data file is incomplete");
@@ -56,22 +60,43 @@ export function DataProvider({ children }) {
       setCheckedAt(new Date());
       setError(e.message || String(e)); // keep showing the last good data
     }
-  }, [loadUpcoming]);
+  }, [loadUpcoming, season]);
 
   useEffect(() => {
     load();
+    if (season) return; // a finished season doesn't change
     const id = setInterval(load, POLL_MS);
     const onVis = () => document.visibilityState === "visible" && load();
     document.addEventListener("visibilitychange", onVis);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
-  }, [load]);
+  }, [load, season]);
 
   const derived = useMemo(() => (raw ? derive(raw) : null), [raw]);
-  const value = useMemo(() => ({ d: derived, raw, upcoming, error, checkedAt, changedAt, reload: load }), [derived, raw, upcoming, error, checkedAt, changedAt, load]);
+  const value = useMemo(() => ({ d: derived, raw, season, upcoming, error, checkedAt, changedAt, reload: load }), [derived, raw, season, upcoming, error, checkedAt, changedAt, load]);
   return <DataCtx.Provider value={value}>{children}</DataCtx.Provider>;
 }
 
 export const useData = () => useContext(DataCtx);
+
+/** Finished seasons, newest first. liveSeason is filled in only while viewing an archive. */
+export function useSeasons() {
+  const { season } = useData();
+  const [state, setState] = useState({ seasons: [], liveSeason: null, loaded: false, error: false });
+  useEffect(() => {
+    let on = true;
+    const get = async (url) => {
+      const res = await fetch(bust(url), { cache: "no-store" });
+      if (res.status === 404) return null; // nothing archived yet
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    };
+    Promise.all([get(`${SEASONS_URL}index.json`), season ? get(DATA_URL) : null])
+      .then(([index, live]) => on && setState({ seasons: seasonRows(index), liveSeason: live ? seasonSummary(derive(live)) : null, loaded: true, error: false }))
+      .catch(() => on && setState((s) => ({ ...s, error: true })));
+    return () => { on = false; };
+  }, [season]);
+  return state;
+}
 
 export function useNow(ms = 15_000) {
   const [now, setNow] = useState(() => Date.now());

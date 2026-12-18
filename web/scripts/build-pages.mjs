@@ -1,19 +1,25 @@
-// Builds the site into ../docs for GitHub Pages without touching the live data files
-// (docs/data/season.json and upcoming.json are written by the Discord bot; a rebuild must
-// not roll them back or delete them).
+// Builds the site into ../docs for GitHub Pages without touching the live data files.
+// Everything in docs/data (season.json, upcoming.json and the archived seasons in seasons/) is
+// written by the Discord bot; a rebuild must not roll it back or delete it.
 import { execSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const LIVE = ["season.json", "upcoming.json"];
-const kept = LIVE.map((f) => {
-  const url = new URL(`../../docs/data/${f}`, import.meta.url);
-  return { f, url, buf: existsSync(url) ? readFileSync(url) : null };
-});
+const DATA = fileURLToPath(new URL("../../docs/data/", import.meta.url));
+const kept = [];
+(function keep(dir) {
+  if (!existsSync(dir)) return;
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, e.name);
+    if (e.isDirectory()) keep(path);
+    else kept.push([path, readFileSync(path)]);
+  }
+})(DATA);
 execSync("npx vite build --outDir ../docs --emptyOutDir", { stdio: "inherit" });
 writeFileSync(new URL("../../docs/.nojekyll", import.meta.url), "");
-for (const { f, url, buf } of kept) {
-  if (!buf) continue;
-  mkdirSync(new URL("../../docs/data/", import.meta.url), { recursive: true });
-  writeFileSync(url, buf);
-  console.log(`Kept the live docs/data/${f}.`);
+for (const [path, buf] of kept) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, buf);
 }
+console.log(`Kept ${kept.length} live data file(s) in docs/data.`);

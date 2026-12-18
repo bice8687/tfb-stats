@@ -93,3 +93,15 @@ blocks a publish. The site hides the card when the file is missing or `active` i
   "ignored": ["Filler (2)"]                // labels the parser skips, with how many people were under them
 }
 ```
+
+## Finished seasons: `docs/data/seasons/`
+
+`<id>.json` (e.g. `season-1.json`) is an exact copy of the season's last `season.json`. `index.json` lists them:
+
+```json
+{ "schema": 1, "seasons": [{ "id": "season-1", "season": "Season 1", "file": "season-1.json",
+  "archived_at": "…", "first_date": null, "last_date": "…", "total_games": 33, "allied_wins": 22, "axis_wins": 10,
+  "draws": 1, "players": 156, "podium": [{ "name": "…", "total_mmr": 2365 }] }] }
+```
+
+`first_date` is null when the first game has no date. The bot's `/archive_season` writes both files and never overwrites an archive.
