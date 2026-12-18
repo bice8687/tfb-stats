@@ -88,7 +88,12 @@ export function recordsAtStake(d, u) {
   const deltas = Object.values(d.raw?.timelines || {}).flat().map((t) => t.delta).filter(Number.isFinite);
   const maxGain = deltas.length ? Math.max(...deltas) : 0;
   const maxDrop = deltas.length ? Math.max(0, -Math.min(...deltas)) : 0;
-  const top = sheet.filter((p) => p.total_mmr != null).sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9))[0] || null;
+  // A tie doesn't take the title: whoever was #1 after the last game keeps it until someone passes them.
+  const first = sheet.filter((p) => p.total_mmr != null).sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9))[0] || null;
+  const level = first ? sheet.filter((p) => p.total_mmr === first.total_mmr) : [];
+  const holder = d.history[d.history.length - 1]?.top.trim().toLowerCase();
+  const top = level.find((p) => p.name.trim().toLowerCase() === holder) || first;
+  const rivals = level.filter((p) => p !== top).map((p) => p.name);
   const topEntry = top && roster.find((r) => r.key === top.key);
 
   for (const r of roster) {
@@ -103,7 +108,9 @@ export function recordsAtStake(d, u) {
     // MMR #1
     if (top && p.total_mmr != null && maxGain > 0) {
       if (p.key === top.key) {
-        add({ ...base, type: "mmr", needs: "win", rank: 0, title: "Defends #1", detail: `Top of the MMR table at ${p.total_mmr.toLocaleString("en-US")}` });
+        add({ ...base, type: "mmr", needs: "win", rank: 0, title: "Defends #1", detail: rivals.length
+          ? `Level with ${rivals.join(" and ")} at ${p.total_mmr.toLocaleString("en-US")}; a tie keeps the title`
+          : `Top of the MMR table at ${p.total_mmr.toLocaleString("en-US")}` });
       } else {
         const gap = top.total_mmr - p.total_mmr;
         const opposite = topEntry && topEntry.faction !== r.faction;

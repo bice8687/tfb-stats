@@ -47,6 +47,18 @@ test("#1 is in reach only within one game's swing", () => {
   assert.equal(find(far, "C", "Could take #1"), undefined);
 });
 
+test("on a tie, whoever already held #1 defends it", () => {
+  const players = season.players.map((p) => (p.name === "B" ? { ...p, total_mmr: 1200 } : p));
+  const u = upcoming({ Allies: [side("UK", ["A"])], Axis: [side("Germany", ["B"])] });
+  const held = recordsAtStake(derive({ ...season, players, history: [{ game: 3, top: "b ", mmr: 1200 }] }), u);
+  assert.match(find(held, "B", "Defends #1").detail, /Level with A at 1,200; a tie keeps the title/);
+  assert.match(find(held, "A", "Could take #1").detail, /Level with B/);
+  // Passed on points: the old holder has lost it, whatever the history says.
+  const passed = recordsAtStake(derive({ ...season, history: [{ game: 2, top: "B", mmr: 1180 }] }), u);
+  assert.ok(find(passed, "A", "Defends #1"));
+  assert.ok(find(passed, "B", "Could take #1"));
+});
+
 test("losing streak at risk, first nation, and debuts", () => {
   const items = recordsAtStake(d, upcoming({ Allies: [side("France", ["B"]), side("Raj", ["Newbie"])], Axis: [] }));
   assert.match(find(items, "B", "Longest losing streak").detail, /Lost the last 3; a loss extends their record to 4/);
