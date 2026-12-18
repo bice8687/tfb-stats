@@ -105,3 +105,16 @@ blocks a publish. The site hides the card when the file is missing or `active` i
 ```
 
 `first_date` is null when the first game has no date. The bot's `/archive_season` writes both files and never overwrites an archive.
+
+## Game reports: `docs/data/reports/<season-id>/`
+
+`<game>.json` is one game's report, read by the bot from the host's `game.log`. `index.json` is `{ "schema": 1, "games": [34] }`.
+
+- `season`, `game`, `generated_at`, `schema`
+- `summary`: false if the host never clicked "Log everything" (then `places` and `builds` are empty). `summary_date`: in-game date of that save.
+- `reloads`: times a save was reloaded. Checkpoints undone by a reload are left out.
+- `events`: `[{ date, key, text }]`, oldest first. All dates here are in-game, `YYYY-MM-DD`.
+- `places`: `[{ name, area, fell, date, swaps }]`. `date` is the first time it changed hands (null if unknown), `swaps` how often it did (missing for Moscow and Stalingrad, where the mod miscounts).
+- `soviet_surrender`: highest Soviet surrender progress in percent, or null.
+- `builds`: `{ nation: [{ text, date? }] }`. `rules`: non-standard game rules. `notes`: warnings from the reader.
+- `eco`: `[{ date, label, nations: { nation: [civ, mil, dock] }, factions: { name: [civ, mil, dock] } }]`. A nation with 24 factories or fewer isn't listed. Faction totals count current members only.

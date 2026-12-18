@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { seasonSlug, validReport } from "./report.js";
 import { seasonRows, seasonSummary } from "./seasons.js";
 import { derive } from "./stats.js";
 
@@ -11,6 +12,7 @@ export const DATA_URL = (import.meta.env.VITE_DATA_URL || `${BASE}data/season.js
 // The next game's roster, published by the bot's /upcoming command (see DATA_FORMAT.md).
 export const UPCOMING_URL = (import.meta.env.VITE_UPCOMING_URL || `${BASE}data/upcoming.json`);
 export const SEASONS_URL = `${BASE}data/seasons/`;
+export const REPORTS_URL = `${BASE}data/reports/`;
 const bust = (url) => `${url}${url.includes("?") ? "&" : "?"}t=${Date.now()}`;
 
 const DataCtx = createContext(null);
@@ -96,6 +98,27 @@ export function useSeasons() {
     return () => { on = false; };
   }, [season]);
   return state;
+}
+
+/** A game's report (timeline, economy, builds), or null. The season's index says which games have one. */
+export function useReport(gameId) {
+  const { raw } = useData();
+  const folder = raw ? `${REPORTS_URL}${seasonSlug(raw.season)}/` : null;
+  const [report, setReport] = useState(null);
+  useEffect(() => {
+    if (!folder) return;
+    let on = true;
+    const get = async (name) => {
+      const res = await fetch(bust(folder + name), { cache: "no-store" });
+      return res.ok ? res.json() : null;
+    };
+    get("index.json")
+      .then((index) => (index?.games?.includes(gameId) ? get(`${gameId}.json`) : null))
+      .then((r) => on && setReport(validReport(r)))
+      .catch(() => {}); // optional: the page works without it
+    return () => { on = false; };
+  }, [folder, gameId]);
+  return report;
 }
 
 export function useNow(ms = 15_000) {

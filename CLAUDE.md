@@ -33,6 +33,9 @@ from `main` / `docs/` at https://bice8687.github.io/tfb-stats/. Owner: bice8687.
   its side's. Lead with the players and say so; don't present it as nation strength.
 - `web/src/lib/teammates.js`: a whole side shares each result, so duos are always shown against their side's usual win rate.
 - `web/src/lib/preview.js` (Next game's Scouting report) and `career.js` (profile timeline). `insights.test.mjs` tests all five.
+- `web/src/lib/report.js` + `components/GameReport.jsx`: a game page's "How the war went" (timeline, places, factories,
+  builds) from `docs/data/reports/<season-id>/<game>.json`, which the bot's `/log_game_report` writes. `index.json` in
+  that folder lists the games that have one, so a page never requests a missing file. Player names come from Game_Log.
 - Leaderboard `?split=` (Allies, Axis, Major, Coop, Minor, `n:<Nation>`) swaps Games/W-L-D/Win % to that split.
   Win-rate sorts list players with enough decided games (10 overall, 3 split) first.
 - Charts use real dates (`components/gameAxis.js`) only once every game in them has a date; until then

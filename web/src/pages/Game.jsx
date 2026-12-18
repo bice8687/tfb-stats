@@ -6,6 +6,7 @@ import { kindOf, nameKey } from "../lib/stats.js";
 import { recordsSetIn } from "../lib/recap.js";
 import { sideStrength } from "../lib/compare.js";
 import { formatGameDate } from "../lib/discordTime.js";
+import GameReport from "../components/GameReport.jsx";
 import { Card, Empty, FactionTag, GameOutcome, KindTag, PlayerLink, RankBadge, ResultPill } from "../components/ui.jsx";
 
 /** Groups one side's rows by nation: the Main first, co-ops under it. */
@@ -203,6 +204,7 @@ export default function Game() {
         </p>
       )}
       <p className="mt-4 text-[11px] text-ink-500">Numbers on the right are each player's Allied/Axis MMR change for this game, rebuilt from the sheet's point table.</p>
+      <GameReport key={g.id} game={g} />
       <div className="mt-6"><RecordsSet d={d} gameId={g.id} /></div>
     </>
   );
