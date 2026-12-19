@@ -43,13 +43,15 @@ function SeasonCard({ s, live, viewing }) {
 export default function Seasons() {
   const { d, season } = useData();
   const { seasons, liveSeason, loaded, error } = useSeasons();
-  const live = season ? liveSeason : seasonSummary(d);
+  const current = season ? liveSeason : seasonSummary(d);
+  // Between seasons the site still shows the finished one, until the next season's first game.
+  const live = current && loaded && seasons.some((s) => s.season === current.season) ? null : current;
   return (
     <>
       <PageTitle kicker="This season and every finished one" title="Seasons" />
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {live && <SeasonCard s={live} live viewing={!season} />}
-        {seasons.map((s) => <SeasonCard key={s.id} s={s} viewing={season === s.id} />)}
+        {seasons.map((s) => <SeasonCard key={s.id} s={s} viewing={season === s.id || (!season && s.season === d.raw.season)} />)}
       </div>
       {error && <p className="mt-4 text-xs text-amber">Couldn't load the list of finished seasons. Reload the page to try again.</p>}
       {loaded && !seasons.length && (

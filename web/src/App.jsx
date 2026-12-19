@@ -56,6 +56,9 @@ function Freshness() {
 export default function App() {
   const { d, raw, season, error } = useData();
   const [rulesOpen, setRulesOpen] = useState(false);
+  useEffect(() => {
+    if (raw?.season) document.title = `TFB Stats — Relaxed Server ${raw.season}`;
+  }, [raw?.season]);
 
   return (
     <div className="min-h-screen">

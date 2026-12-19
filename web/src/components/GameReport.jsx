@@ -2,10 +2,12 @@ import { useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Factory, Hammer, MapPin, ScrollText } from "lucide-react";
 import { useReport } from "../lib/data.jsx";
-import { METRICS, buildRows, gameDay, nationRows, placeText, placesByArea, sideSeries, tableColumns } from "../lib/report.js";
+import { MAX_PICKS, METRICS, buildRows, gameDay, nationRows, nationSeries, placeText, placesByArea, sideSeries, tableColumns, togglePick } from "../lib/report.js";
 import { Card, ChartTip, PlayerLink, Segmented, fmt } from "./ui.jsx";
 
 const ALLIED = "#338ced", AXIS = "#eb6263";
+const LINES = ["#e76624", "#00a888", "#d28e05", "#e24d8b", "#9887ef", "#338ced"]; // one per pick (MAX_PICKS); blue last, since it means Allied elsewhere
+const chip = (on) => `inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition disabled:opacity-40 ${on ? "border-ink-500 bg-ink-700 font-semibold text-ink-100" : "border-ink-700 bg-ink-850 text-ink-300 enabled:hover:text-ink-100"}`;
 const Dot = ({ faction }) => <span className={`h-2 w-2 shrink-0 rounded-sm ${faction === "Allies" ? "bg-allied" : faction === "Axis" ? "bg-axis" : "bg-ink-600"}`} aria-hidden />;
 const Names = ({ names }) => names.map((n, i) => <span key={n}>{i ? ", " : ""}<PlayerLink name={n} className="font-normal text-ink-300" /></span>);
 
@@ -54,19 +56,39 @@ function Places({ r }) {
 
 function Economy({ r, players }) {
   const [metric, setMetric] = useState("mil");
-  const data = useMemo(() => sideSeries(r, metric), [r, metric]);
+  const [picks, setPicks] = useState([]); // nation per color slot; null = a free slot
+  const chosen = picks.map((nation, k) => ({ nation, key: `n${k}`, color: LINES[k] })).filter((c) => c.nation);
+  const bySide = chosen.length === 0;
+  const data = useMemo(() => (bySide ? sideSeries(r, metric) : nationSeries(r, metric, picks)), [r, metric, picks, bySide]);
   const rows = useMemo(() => nationRows(r, players, metric), [r, players, metric]);
   const cols = tableColumns(r);
+  const shown = bySide ? rows : rows.filter((n) => picks.includes(n.nation));
+  const series = bySide
+    ? [{ key: "allies", name: "Allied majors", color: ALLIED }, { key: "axis", name: "Axis majors", color: AXIS }]
+    : chosen.map((c) => ({ ...c, name: c.nation }));
   const last = data[data.length - 1];
+  const val = (v) => (v == null ? "–" : fmt(v));
   const years = data.filter((x) => x.date.endsWith("-01-01")).map((x) => x.ts);
   return (
     <Card title="Factories" icon={Factory} className="mt-6">
       <div className="mb-2 flex flex-wrap items-center gap-4 text-xs text-ink-300">
         <Segmented label="Factory type" options={METRICS} value={metric} onChange={setMetric} />
-        <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-allied" />Allied majors <b className="font-mono text-ink-100">{fmt(last.allies)}</b></span>
-        <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-axis" />Axis majors <b className="font-mono text-ink-100">{fmt(last.axis)}</b></span>
+        {series.map((s) => <span key={s.key} className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded" style={{ background: s.color }} />{s.name} <b className="font-mono text-ink-100">{val(last[s.key])}</b></span>)}
       </div>
-      <div className="h-56" role="img" aria-label={`Factories of each side's majors over the game. Last: Allied ${last.allies}, Axis ${last.axis}.`}>
+      <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label={`Nations on the chart, up to ${MAX_PICKS}`}>
+        <button type="button" aria-pressed={bySide} onClick={() => setPicks([])} className={chip(bySide)}>Both sides</button>
+        {rows.map((n) => {
+          const on = chosen.find((c) => c.nation === n.nation);
+          const full = !on && chosen.length >= MAX_PICKS;
+          return (
+            <button key={n.nation} type="button" aria-pressed={!!on} disabled={full} title={full ? `Up to ${MAX_PICKS} at once` : undefined}
+              onClick={() => setPicks((p) => togglePick(p, n.nation))} className={chip(!!on)}>
+              {on ? <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: on.color }} aria-hidden /> : <Dot faction={n.faction} />}{n.nation}
+            </button>
+          );
+        })}
+      </div>
+      <div className="h-56" role="img" aria-label={`Factories over the game. Last: ${series.map((s) => `${s.name} ${last[s.key] ?? "none listed"}`).join(", ")}.`}>
         <ResponsiveContainer>
           <LineChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: -8 }}>
             <CartesianGrid vertical={false} />
@@ -76,12 +98,10 @@ function Economy({ r, players }) {
               const t = pl[0].payload;
               return (<>
                 <div className="mb-1 font-semibold text-ink-100">{gameDay(t.date)}{t.label && <span className="ml-1 font-normal text-ink-400">· {t.label}</span>}</div>
-                <div className="text-allied-ink">Allied majors {fmt(t.allies)}</div>
-                <div className="text-axis-ink">Axis majors {fmt(t.axis)}</div>
+                {series.map((s) => <div key={s.key} className="flex items-center gap-1.5 text-ink-200"><span className="h-2 w-2 rounded-full" style={{ background: s.color }} />{s.name} <b className="font-mono text-ink-100">{val(t[s.key])}</b></div>)}
               </>);
             }} />} />
-            <Line dataKey="allies" stroke={ALLIED} strokeWidth={2} dot={{ r: 2.5, fill: ALLIED, strokeWidth: 0 }} isAnimationActive={false} />
-            <Line dataKey="axis" stroke={AXIS} strokeWidth={2} dot={{ r: 2.5, fill: AXIS, strokeWidth: 0 }} isAnimationActive={false} />
+            {series.map((s) => <Line key={s.key} dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2} dot={{ r: 2.5, fill: s.color, strokeWidth: 0 }} isAnimationActive={false} />)}
           </LineChart>
         </ResponsiveContainer>
       </div>
@@ -92,7 +112,7 @@ function Economy({ r, players }) {
             {cols.map((c) => <th key={c.date} className="whitespace-nowrap py-1.5 pl-4 text-right" title={gameDay(c.date)}>{c.date.endsWith("-01-01") ? `Jan ${c.date.slice(0, 4)}` : "End"}</th>)}
           </tr></thead>
           <tbody>
-            {rows.map((n) => (
+            {shown.map((n) => (
               <tr key={n.nation} className="border-b border-ink-800">
                 <td className="min-w-[9rem] py-1.5"><span className="flex items-center gap-2 text-ink-100"><Dot faction={n.faction} />{n.nation}</span><span className="block pl-4 text-xs text-ink-400"><Names names={n.players} /></span></td>
                 {n.values.map((v, i) => <td key={i} className="py-1.5 pl-4 text-right font-mono text-ink-200">{v ?? <span className="text-ink-600">–</span>}</td>)}
@@ -102,7 +122,7 @@ function Economy({ r, players }) {
         </table>
       </div>
       <p className="mt-2 text-[11px] text-ink-500">
-        Majors are the USA, UK, USSR and France against Germany, Italy and Japan, counted from the start, including before they join the war. – means the nation had 24 factories or fewer in total, or was gone.{r.summary && ` End is the last save, ${gameDay(r.eco[r.eco.length - 1].date)}.`}
+        {bySide ? "Pick nations to compare them. " : ""}Majors are the USA, UK, USSR and France against Germany, Italy and Japan, counted from the start, including before they join the war. – means the nation had 24 factories or fewer in total, or was gone.{r.summary && ` End is the last save, ${gameDay(r.eco[r.eco.length - 1].date)}.`}
       </p>
     </Card>
   );

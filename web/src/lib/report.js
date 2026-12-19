@@ -31,6 +31,24 @@ export function sideSeries(report, metric) {
   }));
 }
 
+/** Factories of the chosen nations at every checkpoint, keyed n0, n1... (null = 24 factories or fewer in all). */
+export function nationSeries(report, metric, nations) {
+  const i = at(metric);
+  return report.eco.map((e) => ({
+    date: e.date, ts: Date.parse(`${e.date}T00:00:00Z`), label: e.label,
+    ...Object.fromEntries(nations.map((n, k) => [`n${k}`, e.nations[n]?.[i] ?? null])),
+  }));
+}
+
+export const MAX_PICKS = 6;
+/** Add or remove a nation. Each keeps its slot (its color) until it is removed; a full list is left alone. */
+export function togglePick(picks, nation) {
+  if (picks.includes(nation)) return picks.map((n) => (n === nation ? null : n));
+  const free = picks.indexOf(null);
+  if (free >= 0) return picks.map((n, i) => (i === free ? nation : n));
+  return picks.length < MAX_PICKS ? [...picks, nation] : picks;
+}
+
 /** Checkpoints wide enough apart for a table: each 1 January and the last one. */
 export const tableColumns = (report) => report.eco.filter((e, i) => e.date.endsWith("-01-01") || i === report.eco.length - 1);
 

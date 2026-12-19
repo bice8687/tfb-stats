@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildRows, gameDay, nationRows, placeText, placesByArea, seasonSlug, sideSeries, tableColumns, validReport } from "./report.js";
+import { MAX_PICKS, buildRows, gameDay, nationRows, nationSeries, placeText, placesByArea, seasonSlug, sideSeries, tableColumns, togglePick, validReport } from "./report.js";
 
 const eco = (date, label, nations) => ({ date, label, nations, factions: {} });
 const r = {
@@ -23,6 +23,20 @@ test("sides add up their majors only", () => {
   const s = sideSeries(r, "mil");
   assert.deepEqual(s.map((x) => [x.allies, x.axis]), [[30, 70], [40, 90], [80, 0]]);
   assert.equal(sideSeries(r, "dock")[0].axis, 8);
+});
+
+test("chosen nations: one value per checkpoint, gaps where the log has none", () => {
+  const s = nationSeries(r, "civ", ["Romania", "Germany"]);
+  assert.deepEqual(s.map((x) => [x.n0, x.n1]), [[30, 100], [null, 150], [null, null]]);
+});
+
+test("picking nations keeps each one's slot and stops when full", () => {
+  let p = ["A", "B", "C"].reduce(togglePick, []);
+  p = togglePick(p, "B");
+  assert.deepEqual(p, ["A", null, "C"]);
+  assert.deepEqual(togglePick(p, "D"), ["A", "D", "C"]);
+  const full = Array.from({ length: MAX_PICKS }, (_, i) => `N${i}`);
+  assert.equal(togglePick(full, "X"), full);
 });
 
 test("the table has each January and the end", () => {

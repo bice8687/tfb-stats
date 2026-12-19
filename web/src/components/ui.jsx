@@ -113,7 +113,7 @@ export function FormStrip({ history, last, size = "sm" }) {
   const items = last ? history.slice(-last) : history;
   const box = size === "lg" ? "h-6 w-6 text-[10px]" : "h-4 w-3";
   return (
-    <div className="flex flex-wrap items-center gap-[3px]" role="list" aria-label="Game history">
+    <div className={`flex items-center gap-[3px] ${size === "lg" ? "flex-wrap" : "w-max"}`} role="list" aria-label="Game history">
       {items.map((h) => (
         <Link
           key={h.game}
