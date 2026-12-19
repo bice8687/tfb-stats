@@ -88,12 +88,12 @@ export function recordsAtStake(d, u) {
   const deltas = Object.values(d.raw?.timelines || {}).flat().map((t) => t.delta).filter(Number.isFinite);
   const maxGain = deltas.length ? Math.max(...deltas) : 0;
   const maxDrop = deltas.length ? Math.max(0, -Math.min(...deltas)) : 0;
-  // A tie doesn't take the title: whoever was #1 after the last game keeps it until someone passes them.
-  const first = sheet.filter((p) => p.total_mmr != null).sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9))[0] || null;
-  const level = first ? sheet.filter((p) => p.total_mmr === first.total_mmr) : [];
-  const holder = d.history[d.history.length - 1]?.top.trim().toLowerCase();
-  const top = level.find((p) => p.name.trim().toLowerCase() === holder) || first;
-  const rivals = level.filter((p) => p !== top).map((p) => p.name);
+  // Order: Total MMR, then Major Wins, then name (the same as Sort MMR on the sheet). Decided here
+  // too, so #1 is right even when the sheet's hourly sort hasn't run since the last game.
+  const byRank = (a, b) => b.total_mmr - a.total_mmr || (b.major_wins || 0) - (a.major_wins || 0) ||
+    a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+  const [top = null, second] = sheet.filter((p) => p.total_mmr != null).sort(byRank);
+  const level = second && second.total_mmr === top.total_mmr ? second : null;
   const topEntry = top && roster.find((r) => r.key === top.key);
 
   for (const r of roster) {
@@ -108,8 +108,8 @@ export function recordsAtStake(d, u) {
     // MMR #1
     if (top && p.total_mmr != null && maxGain > 0) {
       if (p.key === top.key) {
-        add({ ...base, type: "mmr", needs: "win", rank: 0, title: "Defends #1", detail: rivals.length
-          ? `Level with ${rivals.join(" and ")} at ${p.total_mmr.toLocaleString("en-US")}; a tie keeps the title`
+        add({ ...base, type: "mmr", needs: "win", rank: 0, title: "Defends #1", detail: level
+          ? `Level with ${level.name} at ${p.total_mmr.toLocaleString("en-US")}; ahead on ${(p.major_wins || 0) > (level.major_wins || 0) ? `Major Wins, ${p.major_wins} to ${level.major_wins || 0}` : "name order"}`
           : `Top of the MMR table at ${p.total_mmr.toLocaleString("en-US")}` });
       } else {
         const gap = top.total_mmr - p.total_mmr;

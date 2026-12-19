@@ -47,16 +47,18 @@ test("#1 is in reach only within one game's swing", () => {
   assert.equal(find(far, "C", "Could take #1"), undefined);
 });
 
-test("on a tie, whoever already held #1 defends it", () => {
-  const players = season.players.map((p) => (p.name === "B" ? { ...p, total_mmr: 1200 } : p));
+test("level on MMR: Major Wins decide #1, then name", () => {
   const u = upcoming({ Allies: [side("UK", ["A"])], Axis: [side("Germany", ["B"])] });
-  const held = recordsAtStake(derive({ ...season, players, history: [{ game: 3, top: "b ", mmr: 1200 }] }), u);
-  assert.match(find(held, "B", "Defends #1").detail, /Level with A at 1,200; a tie keeps the title/);
-  assert.match(find(held, "A", "Could take #1").detail, /Level with B/);
-  // Passed on points: the old holder has lost it, whatever the history says.
-  const passed = recordsAtStake(derive({ ...season, history: [{ game: 2, top: "B", mmr: 1180 }] }), u);
-  assert.ok(find(passed, "A", "Defends #1"));
-  assert.ok(find(passed, "B", "Could take #1"));
+  const at = (wins) => recordsAtStake(derive({ ...season, players: season.players.map((p) =>
+    ({ ...p, total_mmr: p.name === "B" ? 1200 : p.total_mmr, major_wins: wins[p.name] || 0 })) }), u);
+  const onWins = at({ A: 10, B: 12 });
+  assert.match(find(onWins, "B", "Defends #1").detail, /Level with A at 1,200; ahead on Major Wins, 12 to 10/);
+  assert.match(find(onWins, "A", "Could take #1").detail, /Level with B/);
+  const onName = at({ A: 10, B: 10 });
+  assert.match(find(onName, "A", "Defends #1").detail, /ahead on name order/);
+  // Major Wins only matter on a tie.
+  const ahead = recordsAtStake(derive({ ...season, players: season.players.map((p) => ({ ...p, major_wins: p.name === "B" ? 12 : 0 })) }), u);
+  assert.equal(find(ahead, "A", "Defends #1").detail, "Top of the MMR table at 1,200");
 });
 
 test("losing streak at risk, first nation, and debuts", () => {
